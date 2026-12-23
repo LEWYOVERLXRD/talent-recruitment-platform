@@ -7,11 +7,13 @@
 全部候选失败才返回错误，并在日志中记录本次实际使用的模型。
 """
 import logging
+import time
 from dataclasses import dataclass
 from openai import OpenAI
 from fastapi import HTTPException
 
 from app.core.config import settings
+from app.core.observability import record_llm_call
 
 logger = logging.getLogger(__name__)
 
@@ -82,18 +84,36 @@ def chat_with_model(system_prompt: str, user_prompt: str) -> ChatResult:
 
     last_error: HTTPException | None = None
     for index, (model, base_url) in enumerate(_candidates()):
+        started = time.perf_counter()
         try:
             content = _create(model, base_url, system_prompt, user_prompt)
         except APITimeoutError:
+            status = "timeout"
             last_error = HTTPException(504, "大模型请求超时，请稍后重试")
         except (OpenAIError, IndexError, AttributeError):
+            status = "error"
             last_error = HTTPException(502, "大模型服务异常，请稍后重试")
         except ValueError:
+            status = "error"
             last_error = HTTPException(502, "大模型返回内容为空或格式异常，请稍后重试")
+        except Exception:
+            record_llm_call(
+                model=model, status="error", is_fallback=index > 0,
+                duration_seconds=time.perf_counter() - started,
+            )
+            raise
         else:
+            record_llm_call(
+                model=model, status="ok", is_fallback=index > 0,
+                duration_seconds=time.perf_counter() - started,
+            )
             if index > 0:
                 logger.warning("主模型不可用，已降级使用备用模型 %s", model)
             logger.info("LLM 调用完成，本次使用模型 %s", model)
             return ChatResult(content=content, model_used=model)
+        record_llm_call(
+            model=model, status=status, is_fallback=index > 0,
+            duration_seconds=time.perf_counter() - started,
+        )
         logger.warning("模型 %s 调用失败，尝试下一个候选", model)
     raise last_error from None

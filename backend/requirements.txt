@@ -33,3 +33,7 @@ rapidocr_onnxruntime==1.4.4
 onnxruntime==1.31.1
 numpy==1.26.4
 opencv-python==4.11.0.86
+
+# 生产级可观测性与防护（均为纯 Python py3-none-any wheel，零编译，兼容 amd64 / arm64）
+redis==5.2.1  # Redis 滑动窗口限流 + BGE 向量 L2 共享缓存（未配置 REDIS_URL 时自动降级内存）
+prometheus-client==0.21.1  # Prometheus 指标暴露（/metrics）

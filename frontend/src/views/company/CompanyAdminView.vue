@@ -2,12 +2,9 @@
   <div class="app-page">
     <div class="page-head">
       <div>
-        <h1>企业核验</h1>
-        <p class="page-sub">
-          只读查看客户企业及招聘成员归属。成员数包含禁用账号；启用主管为 0 时提示账号缺口，不代表企业未认证。
-        </p>
+        <h1>企业列表</h1>
+        <p class="page-sub">查看企业及招聘成员情况，统计包含已禁用账号。</p>
       </div>
-      <span class="readonly-tag">只读查看</span>
     </div>
 
     <el-card shadow="never">
@@ -39,28 +36,32 @@
         <el-table :data="rows" v-loading="loading" row-key="id">
           <el-table-column label="客户企业" min-width="200">
             <template #default="{ row }">
-              <span class="cell-main">{{ row.name }}</span>
-              <span class="cell-sub">企业 #{{ row.id }} · 创建于 {{ formatDate(row.created_at) }}</span>
+              <span class="cell-main">{{ row?.name || '—' }}</span>
+              <span class="cell-sub">创建于 {{ formatDate(row?.created_at) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="招聘成员" width="110">
-            <template #default="{ row }">{{ row.member_count }} 人</template>
+            <template #header>
+              <el-tooltip content="统计企业内的招聘方成员，包含已禁用账号" placement="top">
+                <span class="col-head-tip">招聘成员</span>
+              </el-tooltip>
+            </template>
+            <template #default="{ row }">{{ row?.member_count ?? 0 }} 人</template>
           </el-table-column>
-          <el-table-column label="主管账号" width="110">
-            <template #default="{ row }">{{ row.manager_count }} 人</template>
-          </el-table-column>
-          <el-table-column label="启用主管" min-width="150">
+          <el-table-column label="主管（启用 / 总数）" min-width="170">
+            <template #header>
+              <el-tooltip content="主管指企业内主管角色的招聘方账号；启用 / 总数均包含已禁用账号" placement="top">
+                <span class="col-head-tip">主管（启用 / 总数）</span>
+              </el-tooltip>
+            </template>
             <template #default="{ row }">
-              <el-tag
-                v-if="row.enabled_manager_count === 0"
-                type="warning"
-                size="small"
-              >
-                缺少启用主管
-              </el-tag>
-              <el-tag v-else type="success" size="small">
-                {{ row.enabled_manager_count }} 人
-              </el-tag>
+              <template v-if="(row?.enabled_manager_count ?? 0) === 0">
+                <span class="status-pill status-pill--warning">缺少启用主管</span>
+                <span class="cell-sub">启用 0 / 共 {{ row?.manager_count ?? 0 }} 人</span>
+              </template>
+              <span v-else class="status-pill status-pill--success">
+                {{ row.enabled_manager_count }} / {{ row?.manager_count ?? 0 }}
+              </span>
             </template>
           </el-table-column>
           <el-table-column label="查看" width="110" fixed="right">
@@ -78,14 +79,14 @@
       </div>
 
       <div class="list-summary">
-        共 {{ total }} 家企业 · 成员与主管数量仅统计企业招聘方
+        共 {{ total }} 家企业
       </div>
 
       <el-pagination
         v-if="total > listQuery.size"
         class="pager"
         background
-        layout="total, prev, pager, next"
+        layout="prev, pager, next"
         :total="total"
         :page-size="listQuery.size"
         v-model:current-page="listQuery.page"
@@ -101,8 +102,10 @@
     >
       <div v-if="activeCompany" class="drawer-body">
         <div class="drawer-head">
-          <h3>{{ activeCompany.name }}</h3>
-          <p class="muted">企业 #{{ activeCompany.id }}</p>
+          <h3>{{ activeCompany?.name || '—' }}</h3>
+          <p v-if="activeCompany?.created_at" class="muted">
+            创建于 {{ formatDate(activeCompany.created_at) }}
+          </p>
         </div>
 
         <el-alert
@@ -116,26 +119,26 @@
 
         <div v-if="summary" class="summary-grid" aria-label="企业摘要">
           <div class="summary-cell">
-            <strong>{{ summary.member_count }}</strong>
+            <strong>{{ summary.member_count ?? 0 }}</strong>
             <span>招聘成员</span>
           </div>
           <div class="summary-cell">
-            <strong>{{ summary.manager_count }}</strong>
-            <span>主管账号</span>
+            <strong>{{ summary.manager_count ?? 0 }}</strong>
+            <span>主管总数</span>
           </div>
           <div class="summary-cell" :class="{ alert: summary.enabled_manager_count === 0 }">
-            <strong>{{ summary.enabled_manager_count }}</strong>
+            <strong>{{ summary.enabled_manager_count ?? 0 }}</strong>
             <span>启用主管</span>
           </div>
         </div>
 
         <el-alert
-          v-if="summary && summary.enabled_manager_count === 0"
+          v-if="summary && (summary.enabled_manager_count ?? 0) === 0"
           class="mb"
           type="warning"
           :closable="false"
           show-icon
-          title="该企业缺少启用主管，成员邀请与需求授权等主管操作暂无法处理；已启用员工仍可按权限反馈。"
+          title="该企业目前没有启用的主管账号，暂时无法邀请员工或处理新的招聘需求；已启用的普通员工仍可正常使用。请联系企业设置一名主管。"
         />
 
         <div class="filter-bar member-filter">
@@ -181,22 +184,43 @@
 
         <div class="table-wrap">
           <el-table :data="members" v-loading="membersLoading" row-key="id">
-            <el-table-column label="成员" min-width="150">
+            <el-table-column label="成员" min-width="190">
               <template #default="{ row }">
-                <span class="cell-main">{{ row.real_name || row.username }}</span>
-                <span class="cell-sub">{{ row.username }}</span>
+                <div class="member-cell">
+                  <span class="avatar-chip" :class="avatarClass(row)">
+                    {{ avatarText(row) }}
+                  </span>
+                  <div class="member-meta">
+                    <span class="cell-main">{{ row.real_name || row.username }}</span>
+                    <span class="cell-sub">{{ row.username }}</span>
+                  </div>
+                </div>
               </template>
             </el-table-column>
-            <el-table-column label="企业角色" width="105">
+            <el-table-column label="企业角色" width="110">
               <template #default="{ row }">
-                {{ row.company_role === 'manager' ? '主管' : '普通员工' }}
+                <span
+                  :class="[
+                    'status-pill',
+                    row.company_role === 'manager'
+                      ? 'status-pill--info'
+                      : 'status-pill--neutral',
+                  ]"
+                >
+                  {{ row.company_role === 'manager' ? '主管' : '普通员工' }}
+                </span>
               </template>
             </el-table-column>
-            <el-table-column label="账号状态" width="95">
+            <el-table-column label="账号状态" width="100">
               <template #default="{ row }">
-                <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
+                <span
+                  :class="[
+                    'status-pill',
+                    row.enabled ? 'status-pill--success' : 'status-pill--neutral',
+                  ]"
+                >
                   {{ row.enabled ? '启用' : '禁用' }}
-                </el-tag>
+                </span>
               </template>
             </el-table-column>
             <el-table-column label="创建时间" min-width="130">
@@ -211,10 +235,8 @@
           </el-table>
         </div>
 
-        <div class="list-summary">共 {{ memberTotal }} 名招聘成员</div>
-
         <el-pagination
-          v-if="memberTotal > memberQuery.size"
+          v-if="memberTotal > 0"
           class="pager"
           background
           layout="total, prev, pager, next"
@@ -262,7 +284,25 @@ const drawerTitle = computed(() =>
 )
 
 function formatDate(value) {
-  return value ? String(value).replace('T', ' ').slice(0, 10) : '-'
+  return value ? String(value).replace('T', ' ').slice(0, 10) : '—'
+}
+
+const CHIP_VARIANTS = [
+  'avatar-chip--blue',
+  'avatar-chip--violet',
+  'avatar-chip--teal',
+  'avatar-chip--amber',
+  'avatar-chip--rose',
+  'avatar-chip--cyan',
+]
+
+function avatarClass(row) {
+  return CHIP_VARIANTS[Math.abs(Number(row.id) || 0) % CHIP_VARIANTS.length]
+}
+
+function avatarText(row) {
+  const text = String(row.real_name || row.username || '').trim()
+  return text ? text.slice(0, 1) : '·'
 }
 
 function buildListParams() {
@@ -419,14 +459,9 @@ onMounted(loadCompanies)
 </script>
 
 <style scoped>
-.readonly-tag {
-  flex: none;
-  padding: 5px 10px;
-  border: 1px solid #dce5ef;
-  border-radius: 4px;
-  background: #edf2f8;
-  color: #506780;
-  font-size: 12px;
+.col-head-tip {
+  cursor: help;
+  border-bottom: 1px dashed currentColor;
 }
 
 .filter-keyword {
@@ -485,8 +520,9 @@ onMounted(loadCompanies)
   gap: 28px;
   margin-bottom: 16px;
   padding: 16px 18px;
-  background: #f2f6fa;
-  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
 }
 
 .summary-cell strong {
@@ -515,6 +551,17 @@ onMounted(loadCompanies)
 
 .member-filter .el-select {
   width: 130px;
+}
+
+.member-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.member-meta {
+  min-width: 0;
 }
 
 @media (max-width: 800px) {

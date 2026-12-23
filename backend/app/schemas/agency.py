@@ -61,6 +61,7 @@ class MemberOut(BaseModel):
     enabled: bool | None = None
     joined_at: datetime | None = None
     left_at: datetime | None = None
+    agency_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

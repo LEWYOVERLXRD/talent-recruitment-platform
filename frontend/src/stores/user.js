@@ -20,39 +20,31 @@ const COMPANY_ROLE_LABELS = {
 }
 
 // 角色菜单：按平台角色 + 企业内角色决定侧边栏可见项
-// done=false 的菜单仅占位，业务模块后续阶段开发
 const MENUS_BY_ROLE = {
   admin: [
     { key: 'dashboard', label: '工作台' },
     { key: 'jobs', label: '招聘需求', done: true },
     { key: 'agencies', label: '机构管理', done: true },
-    { key: 'candidates', label: '候选人管理', done: true },
-    { key: 'recommendations', label: '推荐核验', done: true },
-    { key: 'companies', label: '企业核验', done: true },
+    { key: 'candidates', label: '人才库', done: true },
+    { key: 'recommendations', label: '推荐记录', done: true },
+    { key: 'companies', label: '企业管理', done: true },
     { key: 'users', label: '用户管理', done: true },
   ],
   recruiter: [
     { key: 'dashboard', label: '工作台' },
     { key: 'jobs', label: '招聘需求', done: true },
-    { key: 'assignments', label: '需求承接', done: true },
-    { key: 'recommendations', label: '推荐反馈', done: true },
     { key: 'company', label: '企业成员', done: true },
-    { key: 'resumes', label: '简历管理', done: false },
   ],
   headhunter: [
     { key: 'dashboard', label: '工作台' },
     { key: 'jobs', label: '招聘需求', done: true },
-    { key: 'assignments', label: '我的任务', done: true },
+    { key: 'candidates', label: '人才库', done: true },
     { key: 'agency', label: '我的机构', done: true },
-    { key: 'candidates', label: '候选人管理', done: true },
-    { key: 'applications', label: '候选人投递', done: true },
-    { key: 'recommendations', label: '推荐交付', done: true },
   ],
   jobseeker: [
-    { key: 'dashboard', label: '工作台' },
-    { key: 'jobs', label: '岗位浏览', done: true },
-    { key: 'resume', label: '我的简历', done: true },
+    { key: 'jobs', label: '找职位', done: true },
     { key: 'applications', label: '我的投递', done: true },
+    { key: 'resume', label: '我的简历', done: true },
   ],
 }
 

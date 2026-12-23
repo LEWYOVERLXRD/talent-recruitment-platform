@@ -164,6 +164,20 @@ def get_my_application(db, user: User, application_id: int) -> Application:
     return row
 
 
+def withdraw_my_application(db, user: User, application_id: int) -> Application:
+    require_jobseeker(user)
+    row = get_my_application(db, user, application_id)
+    if row.record_kind == ApplicationRecordKind.duplicate:
+        raise HTTPException(409, "该重复投递记录不支持撤回")
+    if row.status not in (ApplicationStatus.submitted, ApplicationStatus.screening):
+        raise HTTPException(409, "当前投递状态不支持撤回")
+    row.status = ApplicationStatus.withdrawn
+    row.status_updated_at = datetime.now()
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 def _require_internal(user: User) -> None:
     if not user.enabled or user.role not in (UserRole.admin, UserRole.headhunter):
         raise HTTPException(403, "当前角色无权处理求职投递")
@@ -223,8 +237,30 @@ def update_application_status(db, user: User, application_id: int, payload) -> A
     return row
 
 
+def revert_application_status(db, user: User, application_id: int, payload) -> Application:
+    row = _application_for_operator(db, user, application_id)
+    transitions = {
+        ApplicationStatus.screening: ApplicationStatus.submitted,
+        ApplicationStatus.interview: ApplicationStatus.screening,
+        ApplicationStatus.offer: ApplicationStatus.interview,
+        ApplicationStatus.rejected: ApplicationStatus.screening,
+    }
+    target = transitions.get(row.status)
+    if target is None:
+        raise HTTPException(409, "当前投递状态不支持回退")
+    row.status = target
+    row.rejection_reason_category = None
+    row.rejection_reason_note = None
+    row.status_updated_at = datetime.now()
+    db.commit()
+    db.refresh(row)
+    return row
+
+
 def review_application(db, user: User, application_id: int, payload) -> Application:
     row = _application_for_operator(db, user, application_id)
+    if row.status == ApplicationStatus.withdrawn:
+        raise HTTPException(409, "求职者已撤回该投递，无法修改审核结果")
     if payload.decision == "not_recommended" and not (payload.review_note or "").strip():
         raise HTTPException(422, "暂不推荐时必须填写内部原因")
     if row.review_status in (ApplicationReviewStatus.recommendation_draft, ApplicationReviewStatus.recommended):

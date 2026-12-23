@@ -152,17 +152,6 @@ def get_security_answers(db: Session, user_id: int) -> list[UserSecurityAnswer]:
     )
 
 
-def replace_security_answers(
-    db: Session, user_id: int, answers: list[tuple[str, str]]
-) -> None:
-    """覆盖式更新密保答案（用于重置密码时顺带换题）"""
-    db.query(UserSecurityAnswer).filter(
-        UserSecurityAnswer.user_id == user_id
-    ).delete()
-    db.commit()
-    create_security_answers(db, user_id, answers)
-
-
 # ---------- 初始化管理员 ----------
 
 def ensure_admin_user(db: Session) -> Optional[User]:

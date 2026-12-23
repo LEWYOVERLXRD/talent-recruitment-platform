@@ -66,6 +66,8 @@ class SkillOut(BaseModel):
     review_status: str
     reviewed_by: int | None = None
     reviewed_at: datetime | None = None
+    reviewed_by_name: str | None = None
+    model_config = ConfigDict(protected_namespaces=())
 
 
 class SkillsOut(BaseModel):

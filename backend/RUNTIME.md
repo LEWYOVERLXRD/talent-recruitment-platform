@@ -58,13 +58,55 @@ $tmp = Join-Path $workspace 'thesis-p0-1-pytest'
 
 P0-1 启动验收使用真实 FastAPI 生命周期和 Uvicorn，数据库限定为内存 SQLite，MySQL 连接和 LLM 客户端均被测试边界阻止。完整 MySQL 启动与业务验收安排在数据库迁移阶段。
 
-正式入口的启动命令如下。
+## 空库与存量库 Alembic 迁移及启动顺序
+
+MySQL 业务表由 Alembic 迁移脚本管理与创建；应用启动时只读校验数据库迁移状态（未登记或版本与项目 head 不一致时拒绝启动，不自动建表），通过校验后再按配置幂等初始化管理员。
+
+### 场景 A：全新空库初始化
+1. 在 MySQL 8.0.46 中创建空库，并确保 `backend/.env` 中的 `DB_NAME` 与实际创建的库名完全一致。
+2. 进入 `backend` 目录执行迁移与版本核验：
 
 ```powershell
-& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& $python -m alembic upgrade head
+& $python -m alembic current
 ```
 
-MySQL 业务表由 Alembic 迁移脚本管理与创建；应用启动时只读校验数据库迁移状态（未登记或版本与项目 head 不一致时拒绝启动，不自动建表），通过校验后再按配置幂等初始化管理员。执行前应完成数据库基线核对及备份。
+3. 预期 `alembic current` 输出 `0002 (head)`，目标库共生成 **21 张业务表**（含 `alembic_version` 共 22 张表）。
+
+### 场景 B：未登记存量库升级
+1. 仅适用于**已核对物理结构与 `0001` 基线完全一致**的未登记存量库。
+2. **先执行全量数据库备份**，再依次登记基线版本并升级至 `0002`：
+
+```powershell
+& $python -m alembic stamp 0001
+& $python -m alembic upgrade head
+& $python -m alembic current
+```
+
+### 启动顺序
+迁移校验通过后，依次启动后端与前端：
+
+```powershell
+# 1) 后端（backend 目录）
+& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 2) 前端（frontend 目录，Node.js 24）
+npm ci
+npm run dev
+```
+
+## AI 演示配置
+
+`backend/.env` 中的模型相关变量用于技能抽取、人岗匹配和企业端面试题生成：
+
+| 变量 | 说明 | 本地测试服务示例 |
+| --- | --- | --- |
+| `LLM_API_KEY` | 模型服务密钥（兼容 OpenAI 接口） | `mock-key-for-demo` |
+| `LLM_BASE_URL` | 兼容 OpenAI 的服务地址 | `http://127.0.0.1:18888/v1` |
+| `LLM_MODEL` | 主模型名称 | `mock-primary-qwen` |
+| `LLM_FALLBACK_MODEL` | 备选回退模型名称（可选） | `mock-fallback-qwen` |
+
+离线演示或答辩前复测可直接从仓库根目录运行 `.\tools\demo\start_mock_openai.ps1`（自动探测虚拟环境或通过 `-PythonExe` 指定解释器）启动本地 OpenAI 兼容测试服务，合成简历见 `tools/demo/synthetic_resume.txt`，无需调用付费外网模型；接入真实大模型时替换为实际接口地址与密钥即可。
 
 ## GitHub Actions CI 检查
 

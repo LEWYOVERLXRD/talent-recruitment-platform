@@ -11,16 +11,9 @@ const routes = [
     path: '/',
     name: 'Home',
     component: () => import('@/views/home/HomeView.vue'),
-    meta: { requiresAuth: true, title: '首页' },
+    meta: { requiresAuth: true, title: '工作台' },
   },
 
-
-    {
-    path: '/header',
-    name: 'Header',
-    component: () => import('@/views/common/Header.vue'),
-    meta: {  title: 'Header' },
-  },
   // ===== auth 模块 =====
   {
     path: '/login',
@@ -56,7 +49,7 @@ const routes = [
     meta: {
       requiresAuth: true,
       roles: ['admin', 'recruiter', 'headhunter', 'jobseeker'],
-      title: '招聘需求管理',
+      title: '招聘需求',
     },
   },
   {
@@ -81,16 +74,17 @@ const routes = [
     path: '/applications',
     name: 'Applications',
     component: () => import('@/views/jobseeker/ApplicationListView.vue'),
-    meta: { requiresAuth: true, roles: ['jobseeker', 'headhunter', 'admin'], title: '候选人投递' },
+    meta: { requiresAuth: true, roles: ['jobseeker', 'headhunter', 'admin'], title: '投递记录' },
   },
   {
+    // 合作需求已融合进「招聘需求」单一中心；保留路由名兼容旧跳转，统一重定向到招聘需求列表
     path: '/assignments',
     name: 'Assignments',
-    component: () => import('@/views/assignment/AssignmentListView.vue'),
+    redirect: { name: 'Jobs' },
     meta: {
       requiresAuth: true,
       roles: ['admin', 'recruiter', 'headhunter'],
-      title: '需求承接',
+      title: '招聘需求',
     },
   },
   {
@@ -100,7 +94,7 @@ const routes = [
     meta: {
       requiresAuth: true,
       roles: ['admin', 'recruiter', 'headhunter'],
-      title: '任务详情',
+      title: '合作详情',
     },
   },
 
@@ -136,11 +130,11 @@ const routes = [
     meta: { requiresAuth: true, roles: ['recruiter'], title: '企业成员' },
   },
   {
-    // 平台管理员只读企业核验，与客户自身的 /company 保持独立路由名
+    // 平台管理员只读企业信息，与客户自身的 /company 保持独立路由名
     path: '/companies',
     name: 'Companies',
     component: () => import('@/views/company/CompanyAdminView.vue'),
-    meta: { requiresAuth: true, roles: ['admin'], title: '企业核验' },
+    meta: { requiresAuth: true, roles: ['admin'], title: '企业管理' },
   },
 
   // ===== candidate 模块（候选人）=====
@@ -148,7 +142,7 @@ const routes = [
     path: '/candidates',
     name: 'Candidates',
     component: () => import('@/views/candidate/CandidateListView.vue'),
-    meta: { requiresAuth: true, roles: ['admin', 'headhunter'], title: '候选人管理' },
+    meta: { requiresAuth: true, roles: ['admin', 'headhunter'], title: '人才库' },
   },
   {
     path: '/candidates/:id',
@@ -157,7 +151,7 @@ const routes = [
     meta: { requiresAuth: true, roles: ['admin', 'headhunter'], title: '候选人详情' },
   },
 
-  // ===== recommendation 模块（推荐交付/客户反馈/管理员核验）=====
+  // ===== recommendation 模块（候选人推荐/企业反馈/平台审核）=====
   {
     path: '/recommendations',
     name: 'Recommendations',
@@ -165,7 +159,7 @@ const routes = [
     meta: {
       requiresAuth: true,
       roles: ['admin', 'recruiter', 'headhunter'],
-      title: '推荐管理',
+      title: '候选人推荐',
     },
   },
   {
@@ -214,6 +208,11 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: 'Login', query: { redirect: to.fullPath } })
   }
 
+  // 求职者端已无中转工作台首页：访问 Home 时直接重定向到职位广场（仅拦截 Home，避免循环）
+  if (userStore.isLoggedIn && userStore.isJobseeker && to.name === 'Home') {
+    return next({ name: 'Jobs' })
+  }
+
   // 保留目标地址；App 显示 403，阻止无权限的业务组件加载。
   if (to.meta.roles && !to.meta.roles.includes(userStore.role)) {
     ElMessage.error('403：当前账号无权访问此页面')
@@ -226,10 +225,31 @@ router.beforeEach(async (to, from, next) => {
   next()
 })
 
-// 页面标题
+// 页面标题（求职者端展示 C 端友好名称，与求职门户菜单一致）
+const JOBSEEKER_TITLES = {
+  Home: '工作台',
+  Jobs: '岗位浏览',
+  JobDetail: '职位详情',
+  Applications: '我的投递',
+}
+
+// 各角色侧边栏标题与菜单文案保持一致
+const ROLE_TITLES = {
+  Recommendations: {
+    admin: '推荐记录',
+    recruiter: '候选人推荐',
+    headhunter: '候选人推荐',
+  },
+}
+
 router.afterEach((to) => {
-  if (to.meta.title) {
-    document.title = `${to.meta.title} - 智能招聘平台`
+  const userStore = useUserStore()
+  const title =
+    (userStore.role === 'jobseeker' && JOBSEEKER_TITLES[to.name]) ||
+    ROLE_TITLES[to.name]?.[userStore.role] ||
+    to.meta.title
+  if (title) {
+    document.title = `${title} - 智能招聘平台`
   }
 })
 

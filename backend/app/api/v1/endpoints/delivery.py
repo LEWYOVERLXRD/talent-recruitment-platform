@@ -8,8 +8,8 @@ from app.models import Application, User, UserRole
 from app.schemas.delivery import (
     ApplicationRecommendationCreate, CommunicationCreate, CommunicationOut, CommunicationPage, RecommendationCreate,
     RecommendationFeedbackCreate, RecommendationFeedbackOut, RecommendationFeedbackPage,
-    RecommendationPage, RecommendationRefresh, RecommendationStage, RecommendationSubmit,
-    RecommendationUpdate,
+    RecommendationDetail, RecommendationPage, RecommendationRefresh, RecommendationReopen,
+    RecommendationStage, RecommendationSubmit, RecommendationUpdate,
 )
 from app.schemas.interview_question import (
     InterviewQuestionGenerateIn,
@@ -115,6 +115,18 @@ def feedbacks(recommendation_id: int, page: int = Query(1, ge=1), size: int = Qu
 def add_feedback(recommendation_id: int, payload: RecommendationFeedbackCreate, db: Session = Depends(get_db),
                  user: User = Depends(require_role(UserRole.recruiter))):
     return delivery_service.add_feedback(db, user, recommendation_id, payload)
+
+
+@router.post("/recommendations/{recommendation_id}/reopen", response_model=RecommendationDetail)
+def reopen_recommendation(recommendation_id: int, payload: RecommendationReopen, db: Session = Depends(get_db),
+                          user: User = Depends(require_role(UserRole.recruiter))):
+    return {"data": delivery_service.reopen_recommendation(db, user, recommendation_id, payload)}
+
+
+@router.delete("/recommendations/{recommendation_id}")
+def delete_recommendation(recommendation_id: int, db: Session = Depends(get_db),
+                          user: User = Depends(require_role(UserRole.headhunter))):
+    return delivery_service.delete_recommendation_draft(db, user, recommendation_id)
 
 
 @router.get(

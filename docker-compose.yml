@@ -1,0 +1,86 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-talent_recruitment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_this_root_pw}
+      MYSQL_USER: ${DB_USER:-app_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change_this_db_pw}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-app_user}
+      DB_PASSWORD: ${DB_PASSWORD:-change_this_db_pw}
+      DB_NAME: ${DB_NAME:-talent_recruitment}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-["http://localhost:8080","http://127.0.0.1:8080"]}
+      RESUME_STORAGE_DIR: /app/private_uploads/resumes
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    volumes:
+      - backend_uploads:/app/private_uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # /healthz 探活 MySQL + Redis（Redis 允许降级）；仅 MySQL 失败时返回 503
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on: [backend]
+
+volumes:
+  mysql_data:
+  backend_uploads:
+
+# ============================================================================
+# 可选扩展：在宿主机接入本机技能抽取 / 向量召回 worker（model_worker/worker.py）
+# ----------------------------------------------------------------------------
+# 1. 在宿主机仓库根目录启动 worker（默认监听 127.0.0.1:8766）：
+#      python model_worker/worker.py --port 8766 --threads 4
+# 2. 在根目录 .env 中配置（backend 已通过 extra_hosts 映射 host.docker.internal）：
+#      SKILL_EXTRACT_BACKEND=local_worker
+#      SKILL_WORKER_URL=http://host.docker.internal:8766
+#    如需同时启用 BGE 向量召回，可再设置：
+#      EMBED_WORKER_URL=http://host.docker.internal:8766
+# 3. 修改 .env 后重启后端容器使其生效：
+#      docker compose up -d --build backend
+# 注意：local_worker 模式下 worker 不可用/响应非法时会按设计返回错误，不会静默回退 LLM；
+#      host.docker.internal:host-gateway 需要 Docker 20.10+（Linux 宿主机同样适用）。
+# ============================================================================

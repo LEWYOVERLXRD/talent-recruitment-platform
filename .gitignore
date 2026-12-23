@@ -1,39 +1,64 @@
-# 本仓库只跟踪代码：backend 与 frontend，其余一律忽略
+# ============================================================
+# 智能招聘平台 · 仓库忽略规则
+# 原则：仓库只跟踪源代码与配置模板；密钥、运行数据、模型权重一律不入库
+# ============================================================
+
+# ---------- 环境变量与密钥（绝不提交真实凭据，仅保留示例模板）----------
+.env
+.env.*
+!.env.example
+backend/.env
+
+# ---------- Python 字节码与缓存 ----------
+__pycache__/
+model_worker/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# ---------- Python 虚拟环境 ----------
+.venv*
+.uv-cache/
+
+# ---------- 运行期数据与私有上传 ----------
+runtime/
+private_uploads/
+.local/
+*.db
+
+# ---------- 大模型权重与二进制模型文件（体积大且受许可约束）----------
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.bin
+
+# ---------- 前端构建产物与依赖 ----------
+node_modules/
+dist/
+
+# ---------- 备份目录 ----------
+backend/_backup_tidy_*/
+
+# ---------- 操作系统临时文件 ----------
+.DS_Store
+Thumbs.db
+*.tmp
+
+# ---------- 论文、答辩与课程交付材料 ----------
 答辩PPT/
 论文/
 论文latex/
 论文目录/
 项目用例图/
 开题报告/
-*.rar
-*.docx
-*.doc
-*.tmp
-.DS_Store
-Thumbs.db
-
-# A-D release additions
-.env
-.env.*
-!.env.example
-__pycache__/
-.pytest_cache/
-node_modules/
-dist/
-*.db
-.local/
-.venv/
-.uv-cache/
-private_uploads/
-
-# 19-table candidate release additions
 求职综合展示/
 综合项目实训总结报告/
 课程作业提交要求.pptx
 git演练_第6周/
 启动与关闭手册.md
 项目进度留痕.md
-backend/_backup_tidy_*/
+*.rar
+*.docx
+*.doc
 *.pdf
 *.pptx
-

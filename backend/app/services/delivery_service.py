@@ -10,11 +10,14 @@ from app.models import (
     JobStatus, Recommendation, RecommendationFeedback, RecommendationStatus,
     Resume, ServiceProvider, User, UserRole,
 )
+from app.schemas.delivery import CommunicationOut, RecommendationFeedbackOut
 from app.services.agency_service import mutation
 from app.services.candidate_ownership import lock_candidate_for_write
+from app.services.display_names import display_name, job_titles, user_display_names
 from app.services.job_access import task_visibility
 from app.services.job_locks import lock_context, lock_match_context
 from app.services.resume_files import safe_path
+from app.services.skill_service import skill_snapshot
 
 
 def _candidate_context(db, user, candidate_id, job_id=None):
@@ -63,7 +66,8 @@ def add_communication(db, user, candidate_id, payload):
                             created_by=user.id)
         db.add(row)
         db.flush()
-        return row
+        db.refresh(row)
+        return _communication_out(row, None, display_name(user))
     actor, job, candidate, assignments, provider, members, agencies = _candidate_context(
         db, user, candidate_id, payload.job_id,
     )
@@ -77,7 +81,14 @@ def add_communication(db, user, candidate_id, payload):
                         created_by=actor.id)
     db.add(row)
     db.flush()
-    return row
+    db.refresh(row)
+    return _communication_out(row, job.title, display_name(actor))
+
+
+def _communication_out(row, job_title, created_by_name):
+    return CommunicationOut.model_validate(row).model_copy(update={
+        "job_title": job_title, "created_by_name": created_by_name,
+    })
 
 
 def list_communications(db, user, candidate_id, page, size):
@@ -88,7 +99,10 @@ def list_communications(db, user, candidate_id, page, size):
     total = query.count()
     rows = query.order_by(Communication.communicated_at.desc(), Communication.id.desc()).offset(
         (page - 1) * size).limit(size).all()
-    return {"total": total, "items": rows}
+    titles = job_titles(db, [row.job_id for row in rows])
+    names = user_display_names(db, [row.created_by for row in rows])
+    items = [_communication_out(row, titles.get(row.job_id), names.get(row.created_by)) for row in rows]
+    return {"total": total, "items": items}
 
 
 def get_communication(db, user, communication_id):
@@ -97,7 +111,9 @@ def get_communication(db, user, communication_id):
         raise HTTPException(404, "沟通记录不存在或无权访问")
     from app.services.candidate_service import get_candidate_detail
     get_candidate_detail(db, current_user=user, candidate_id=row.candidate_id)
-    return row
+    titles = job_titles(db, [row.job_id])
+    names = user_display_names(db, [row.created_by])
+    return _communication_out(row, titles.get(row.job_id), names.get(row.created_by))
 
 
 def _assignment_for_user(db, user, assignment_id, candidate_id=None):
@@ -154,14 +170,25 @@ def _current_task_ok(user, assignment, job, candidate, provider, db):
                 (candidate is None or member.role == "manager" or candidate.owner_user_id == user.id))
 
 
-def _recommendation_view(db, row, user, *, internal=False):
+def _recommended_by_name(db, row, user_names):
+    if row.recommended_by is None:
+        return None
+    if user_names is not None:
+        return user_names.get(row.recommended_by)
+    return user_display_names(db, [row.recommended_by]).get(row.recommended_by)
+
+
+def _recommendation_view(db, row, user, *, internal=False, user_names=None):
     assignment = db.get(JobAssignment, row.assignment_id) if row.assignment_id else None
     job = db.get(Job, row.job_id)
     candidate = db.get(Candidate, row.candidate_id)
     if assignment is None:
         if user.role != UserRole.admin:
             raise HTTPException(404, "推荐记录不存在或无权访问")
-        return {"id": row.id, "status": row.status.value, "historical_pending_verification": True}
+        return {"id": row.id, "status": row.status.value, "historical_pending_verification": True,
+                "candidate_name": candidate.name if candidate else None,
+                "candidate_position": candidate.current_position if candidate else None,
+                "recommended_by_name": _recommended_by_name(db, row, user_names)}
     if assignment.job_id != row.job_id or job is None:
         raise HTTPException(404, "推荐记录不存在或无权访问")
     provider = db.get(ServiceProvider, assignment.provider_id)
@@ -180,10 +207,16 @@ def _recommendation_view(db, row, user, *, internal=False):
     if not allowed:
         raise HTTPException(404, "推荐记录不存在或无权访问")
     if delivered and not current_internal and user.role != UserRole.admin:
-        return {"id": row.id, "job_id": row.job_id, "job_title": row.delivery_snapshot.get("job", {}).get("title"),
+        snapshot = row.delivery_snapshot or {}
+        candidate_snapshot = snapshot.get("candidate") or {}
+        provider_snapshot = snapshot.get("provider") or {}
+        return {"id": row.id, "job_id": row.job_id, "job_title": snapshot.get("job", {}).get("title"),
                 "application_id": row.application_id,
                 "status": row.status.value, "version": row.version, "delivery_snapshot": row.delivery_snapshot,
                 "recommended_at": row.recommended_at, "recommended_by": row.recommended_by,
+                "candidate_name": candidate_snapshot.get("name"),
+                "candidate_position": candidate_snapshot.get("current_position"),
+                "recommended_by_name": provider_snapshot.get("name"),
                 "can_edit": False, "can_feedback": is_customer}
     result = {"id": row.id, "job_id": row.job_id, "job_title": job.title, "candidate_id": row.candidate_id,
               "assignment_id": row.assignment_id, "assignment_round": row.assignment_round,
@@ -191,6 +224,9 @@ def _recommendation_view(db, row, user, *, internal=False):
               "job_version": row.job_version, "status": row.status.value, "version": row.version,
               "resume_id": row.resume_id, "recommendation_note": row.recommendation_note,
               "recommended_at": row.recommended_at, "recommended_by": row.recommended_by,
+              "candidate_name": candidate.name if candidate else None,
+              "candidate_position": candidate.current_position if candidate else None,
+              "recommended_by_name": _recommended_by_name(db, row, user_names),
               "can_edit": bool(current_internal and not delivered), "can_feedback": False}
     if current_internal or user.role == UserRole.admin:
         result.update({"preparation_communication_id": row.preparation_communication_id,
@@ -454,8 +490,9 @@ def submit_recommendation(db, user, recommendation_id, payload):
                       "education": candidate.education, "expected_salary": candidate.expected_salary,
                       "expected_location": candidate.expected_location},
         "resume": {"id": resume.id, "version": resume.version, "file_name": resume.original_name,
-                   "file_type": resume.file_type, "file_size": resume.file_size,
-                   "sha256": resume.file_sha256, "parsed_text": resume.parsed_text},
+                    "file_type": resume.file_type, "file_size": resume.file_size,
+                    "sha256": resume.file_sha256, "parsed_text": resume.parsed_text},
+        "skills": skill_snapshot(db, resume.id),
         "sharing_basis_recorded": True,
     }
     row.share_basis, row.share_confirmed_at, row.share_recorded_by = basis, confirmed_at.replace(tzinfo=None), user.id
@@ -532,7 +569,85 @@ def add_feedback(db, user, recommendation_id, payload):
                                    recommendation_version=row.version)
     db.add(event)
     db.flush()
-    return event
+    db.refresh(event)
+    return RecommendationFeedbackOut.model_validate(event).model_copy(update={
+        "actor_name": display_name(actor),
+    })
+
+
+@mutation
+def reopen_recommendation(db, user, recommendation_id, payload):
+    probe = db.get(Recommendation, recommendation_id)
+    if probe is None or probe.delivery_snapshot is None or probe.assignment_id is None:
+        raise HTTPException(404, "已交付推荐不存在或无权访问")
+    actor, job, assignments, users, agencies = lock_context(db, user.id, probe.job_id)
+    row = db.query(Recommendation).filter_by(id=recommendation_id).populate_existing().with_for_update().first()
+    assignment = next((a for a in assignments if a.id == row.assignment_id), None)
+    if (row.delivery_snapshot is None or row.assignment_id is None or assignment is None
+            or assignment.job_id != row.job_id):
+        raise HTTPException(404, "已交付推荐不存在或无权访问")
+    if not _can_feedback(actor, job):
+        raise HTTPException(404, "已交付推荐不存在或无权访问")
+    if row.version != payload.expected_version:
+        raise HTTPException(409, "推荐状态已变化，请刷新后重试")
+    if row.status != RecommendationStatus.rejected:
+        raise HTTPException(409, "仅已拒收或面试未通过的推荐支持重新考虑")
+    reason = payload.reason.strip()
+    if not reason:
+        raise HTTPException(422, "请填写重新考虑的原因")
+    last_reject = db.query(RecommendationFeedback).filter(
+        RecommendationFeedback.recommendation_id == row.id,
+        RecommendationFeedback.to_status == "rejected",
+    ).order_by(RecommendationFeedback.recommendation_version.desc(),
+               RecommendationFeedback.id.desc()).first()
+    target = RecommendationStatus.recommended
+    if last_reject is not None and last_reject.from_status in ("recommended", "accepted", "interviewing"):
+        target = RecommendationStatus(last_reject.from_status)
+    content = f"【重新考虑】{reason}"
+    row.status = target
+    row.version += 1
+    row.reject_reason = None
+    row.client_feedback = content
+    event = RecommendationFeedback(recommendation_id=row.id, actor_id=actor.id,
+                                   feedback_type="recommendation", conclusion="note", content=content,
+                                   from_status="rejected", to_status=target.value,
+                                   recommendation_version=row.version)
+    db.add(event)
+    db.flush()
+    return _recommendation_view(db, row, user, internal=False)
+
+
+@mutation
+def delete_recommendation_draft(db, user, recommendation_id):
+    if user.role != UserRole.headhunter:
+        raise HTTPException(403, "仅猎头可以删除推荐草稿")
+    probe = db.get(Recommendation, recommendation_id)
+    if probe is None or probe.assignment_id is None:
+        raise HTTPException(404, "推荐草稿不存在或无权访问")
+    _, job_probe, _, _ = _assignment_for_user(db, user, probe.assignment_id, probe.candidate_id)
+    actor, job, candidate, assignments, users, members, providers, agencies = lock_match_context(
+        db, user.id, job_probe.id, probe.candidate_id,
+    )
+    row = db.query(Recommendation).filter_by(id=recommendation_id).populate_existing().with_for_update().first()
+    if row is None:
+        raise HTTPException(404, "推荐草稿不存在或无权访问")
+    assignment = next((a for a in assignments if a.id == row.assignment_id), None)
+    provider = providers.get(assignment.provider_id) if assignment else None
+    if assignment is None or provider is None or assignment.job_id != job.id or candidate.provider_id != provider.id:
+        raise HTTPException(409, "候选人或承接主体已变化")
+    if not _current_task_ok(user, assignment, job, candidate, provider, db):
+        raise HTTPException(403, "当前无权删除该推荐草稿")
+    if (row.delivery_snapshot is not None or row.status not in (
+            RecommendationStatus.pending_contact, RecommendationStatus.contacted,
+            RecommendationStatus.pending_recommend)):
+        raise HTTPException(409, "已交付的推荐记录不可删除")
+    if row.application_id is not None:
+        application = db.get(Application, row.application_id)
+        if application is not None and application.review_status == ApplicationReviewStatus.recommendation_draft:
+            application.review_status = ApplicationReviewStatus.pending
+    db.delete(row)
+    db.flush()
+    return {"deleted": True, "id": recommendation_id}
 
 
 def list_feedbacks(db, user, recommendation_id, page, size):
@@ -545,7 +660,11 @@ def list_feedbacks(db, user, recommendation_id, page, size):
     total = query.count()
     items = query.order_by(RecommendationFeedback.created_at, RecommendationFeedback.id).offset(
         (page - 1) * size).limit(size).all()
-    return {"total": total, "items": items}
+    names = user_display_names(db, [item.actor_id for item in items])
+    out = [RecommendationFeedbackOut.model_validate(item).model_copy(update={
+        "actor_name": names.get(item.actor_id),
+    }) for item in items]
+    return {"total": total, "items": out}
 
 
 def get_recommendation(db, user, recommendation_id):
@@ -583,7 +702,8 @@ def list_recommendations(db, user, page, size):
     total = query.count()
     rows = query.order_by(Recommendation.updated_at.desc(), Recommendation.id.desc()).offset(
         (page - 1) * size).limit(size).all()
-    items = [_recommendation_view(db, row, user) for row in rows]
+    user_names = user_display_names(db, [row.recommended_by for row in rows])
+    items = [_recommendation_view(db, row, user, user_names=user_names) for row in rows]
     return {"total": total, "items": items}
 
 

@@ -1,61 +1,80 @@
 <template>
   <div class="comm-panel">
-    <div class="panel-bar">
-      <el-button v-if="canWrite" type="primary" @click="openAdd">追加沟通</el-button>
-      <el-button plain @click="load">刷新</el-button>
+    <div class="panel-toolbar">
+      <el-button v-if="canWrite" type="primary" @click="openAdd">
+        <el-icon class="btn-icon"><Plus /></el-icon>追加沟通
+      </el-button>
+      <el-button plain :loading="loading" @click="load">
+        <el-icon class="btn-icon"><Refresh /></el-icon>刷新
+      </el-button>
+      <span class="toolbar-spring"></span>
+      <el-tooltip content="沟通记录由负责猎头维护，管理员仅可查看" placement="top">
+        <el-icon class="privacy-hint" aria-label="沟通记录由负责猎头维护，管理员仅可查看"><InfoFilled /></el-icon>
+      </el-tooltip>
     </div>
 
-    <el-table :data="rows" v-loading="loading" border stripe>
-      <el-table-column label="时间" width="150">
-        <template #default="{ row }">{{ fmt(row.communicated_at) }}</template>
-      </el-table-column>
-      <el-table-column label="方式" width="90">
-        <template #default="{ row }">{{ commTypeText(row.comm_type) }}</template>
-      </el-table-column>
-      <el-table-column label="关联需求" width="110">
-        <template #default="{ row }">{{ row.job_id != null ? `#${row.job_id}` : '—' }}</template>
-      </el-table-column>
-      <el-table-column label="意向" width="110">
-        <template #default="{ row }">
-          <el-tag v-if="row.result" :type="resultTag(row.result)" size="small">
-            {{ resultText(row.result) }}
-          </el-tag>
-          <span v-else>—</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="记录人" width="100">
-        <template #default="{ row }">{{ row.created_by != null ? `#${row.created_by}` : '—' }}</template>
-      </el-table-column>
-      <el-table-column label="沟通内容" min-width="220">
-        <template #default="{ row }">
-          <span class="content">{{ row.content }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="下次跟进" width="150">
-        <template #default="{ row }">{{ fmt(row.follow_up_at) }}</template>
-      </el-table-column>
-    </el-table>
+    <el-timeline v-loading="loading" class="comm-timeline">
+      <el-timeline-item
+        v-for="row in rows"
+        :key="row.id"
+        :type="timelineType(row.result)"
+        :timestamp="fmt(row.communicated_at)"
+        placement="top"
+      >
+        <article class="comm-card">
+          <div class="comm-card__head">
+            <span class="comm-type">{{ commTypeText(row.comm_type) }}</span>
+            <span v-if="row.result" class="status-pill" :class="resultPill(row.result)">
+              {{ resultText(row.result) }}
+            </span>
+            <span class="comm-card__spacer"></span>
+            <router-link
+              v-if="row.job_id != null"
+              class="comm-link"
+              :to="{ name: 'JobDetail', params: { id: row.job_id } }"
+            >
+              {{ row.job_title || '关联岗位' }}
+            </router-link>
+            <span v-else-if="row.job_title" class="comm-link comm-link--plain">{{ row.job_title }}</span>
+            <span class="comm-recorder">记录人 {{ row.created_by_name || '—' }}</span>
+          </div>
+          <p class="comm-card__content">{{ row.content }}</p>
+          <div v-if="row.follow_up_at" class="comm-card__foot" :class="`comm-card__foot--${followUpTone(row.follow_up_at)}`">
+            <el-icon class="foot-icon"><Clock /></el-icon>
+            {{ followUpText(row.follow_up_at) }}
+          </div>
+        </article>
+      </el-timeline-item>
+    </el-timeline>
 
     <el-pagination
       v-if="total > size"
       class="pager"
+      background
       layout="prev, pager, next, total"
       :total="total"
       :page-size="size"
       :current-page="page"
       @current-change="onPage"
     />
-    <el-empty v-if="!loading && rows.length === 0" description="暂无沟通记录" />
+    <el-empty
+      v-if="!loading && rows.length === 0"
+      :description="canWrite ? '暂无沟通记录，记录第一次沟通吧' : '暂无沟通记录'"
+    >
+      <el-button v-if="canWrite" type="primary" @click="openAdd">
+        <el-icon class="btn-icon"><Plus /></el-icon>追加沟通
+      </el-button>
+    </el-empty>
 
     <!-- 追加沟通弹窗 -->
     <el-dialog v-model="addVisible" title="追加沟通" width="min(560px, calc(100vw - 32px))">
       <el-form label-width="90px" v-loading="optionsLoading">
-        <el-form-item label="关联需求">
-          <el-select v-model="form.job_id" clearable filterable placeholder="不关联需求" style="width: 100%">
+        <el-form-item label="关联岗位">
+          <el-select v-model="form.job_id" clearable filterable placeholder="不关联岗位" style="width: 100%">
             <el-option
               v-for="j in jobOptions"
               :key="j.id"
-              :label="`需求 #${j.job_id}（v${j.job_version}）`"
+              :label="j.job_title || '未命名岗位'"
               :value="j.job_id"
             />
           </el-select>
@@ -108,7 +127,7 @@ const props = defineProps({
 const emit = defineEmits(['access-lost'])
 
 const userStore = useUserStore()
-// 猎头可写，管理员只读核验
+// 猎头可写，管理员只读
 const canWrite = computed(() => userStore.isHeadhunter)
 
 let active = true
@@ -134,16 +153,38 @@ const form = reactive({
 })
 
 function commTypeText(t) {
-  return { call: '电话', wechat: '微信', email: '邮件', other: '其他' }[t] || t || '-'
+  const map = { call: '电话', wechat: '微信', email: '邮件', other: '其他' }
+  return map[t] || '其他'
 }
 function resultText(r) {
-  return { considering: '有意向', not_interested: '无意向', undecided: '待定' }[r] || r
+  const map = { considering: '有意向', not_interested: '无意向', undecided: '待定' }
+  return map[r] || '未知'
 }
-function resultTag(r) {
-  return { considering: 'success', not_interested: 'danger', undecided: 'info' }[r] || 'info'
+function resultPill(r) {
+  return { considering: 'status-pill--success', not_interested: 'status-pill--danger', undecided: 'status-pill--info' }[r] ||
+    'status-pill--neutral'
+}
+function timelineType(r) {
+  return { considering: 'success', not_interested: 'danger', undecided: 'info' }[r] || 'primary'
 }
 function fmt(t) {
   return t ? String(t).replace('T', ' ').slice(0, 19) : '—'
+}
+function followUpTone(t) {
+  const d = new Date(t)
+  if (Number.isNaN(d.getTime())) return 'normal'
+  const now = new Date()
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const endToday = new Date(startToday.getTime() + 24 * 60 * 60 * 1000)
+  if (d < startToday) return 'overdue'
+  if (d < endToday) return 'today'
+  return 'normal'
+}
+function followUpText(t) {
+  const tone = followUpTone(t)
+  if (tone === 'overdue') return `已逾期 · 原计划 ${fmt(t)}`
+  if (tone === 'today') return `今日跟进 · ${fmt(t)}`
+  return `下次跟进 ${fmt(t)}`
 }
 function nowIso() {
   const d = new Date()
@@ -265,18 +306,122 @@ onBeforeUnmount(() => { active = false; ++listSequence })
 </script>
 
 <style scoped>
-.panel-bar {
+.panel-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
-.pager {
-  margin-top: 12px;
-  justify-content: flex-end;
+
+.toolbar-spring {
+  flex: 1;
 }
-.content {
+
+.btn-icon {
+  margin-right: 4px;
+}
+
+.privacy-hint {
+  color: var(--app-text-faint);
+  font-size: 15px;
+  cursor: help;
+}
+
+.comm-timeline {
+  min-height: 120px;
+  padding: 6px 4px 0 6px;
+}
+
+.comm-card {
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  box-shadow: var(--app-shadow-sm);
+  padding: 12px 16px;
+}
+
+.comm-card__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.comm-type {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.comm-card__spacer {
+  flex: 1;
+}
+
+.comm-link {
+  color: var(--app-primary);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.comm-link:hover {
+  text-decoration: underline;
+}
+
+.comm-link--plain {
+  color: var(--app-text-secondary, var(--app-muted));
+  cursor: default;
+}
+
+.comm-link--plain:hover {
+  text-decoration: none;
+}
+
+.comm-recorder {
+  color: var(--app-text-faint);
+  font-size: 12px;
+}
+
+.comm-card__content {
+  margin: 9px 0 0;
   white-space: pre-wrap;
   word-break: break-word;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--app-text-body);
+}
+
+.comm-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--app-border);
+  color: var(--app-warning);
+  font-size: 12px;
+}
+
+.comm-card__foot--today {
+  color: var(--app-primary);
+}
+
+.comm-card__foot--overdue {
+  color: var(--app-danger, #dc2626);
+  font-weight: 600;
+}
+
+.foot-icon {
+  font-size: 13px;
+}
+
+.pager {
+  margin-top: 14px;
+  justify-content: flex-end;
 }
 </style>

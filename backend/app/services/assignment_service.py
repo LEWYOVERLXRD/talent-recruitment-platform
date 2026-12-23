@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.crud.job_assignment import add_event, events_for_assignment
 from app.models import Agency, AgencyMember, AssignmentEvent, CompanyRole, Job, JobAssignment, JobStatus, ServiceProvider, User, UserRole
 from app.schemas.job_assignment import AssignmentEventOut, AssignmentListItem, ProviderOption
+from app.services.display_names import user_display_names
 from app.services.job_access import assignment_visibility
 from app.services.job_locks import lock_context
 
@@ -97,11 +98,16 @@ def _snapshot(job):
     }
 
 
-def _assignment_view(db, user, assignment):
+def _assignment_view(db, user, assignment, *, owner_names=None):
     job = db.get(Job, assignment.job_id)
     provider = db.get(ServiceProvider, assignment.provider_id)
     subject = db.get(Agency, provider.agency_id) if provider.kind == "agency" else db.get(User, provider.user_id)
     provider_name = (subject.name if provider.kind == "agency" else subject.real_name or subject.username) if subject else None
+    owner_name = None
+    if assignment.owner_user_id is not None:
+        if owner_names is None:
+            owner_names = user_display_names(db, [assignment.owner_user_id])
+        owner_name = owner_names.get(assignment.owner_user_id)
     contact_allowed = bool(
         user.role == UserRole.admin or
         (user.role == UserRole.recruiter and user.company_id == job.client_company_id) or
@@ -123,6 +129,7 @@ def _assignment_view(db, user, assignment):
                                    job.confirmed_at is not None and job.status != JobStatus.closed),
         contact_person=job.contact_person if contact_allowed else None,
         contact_info=job.contact_info if contact_allowed else None,
+        owner_name=owner_name,
     )
 
 
@@ -368,8 +375,9 @@ def list_assignments(db: Session, user: User):
         ServiceProvider, ServiceProvider.id == JobAssignment.provider_id
     )
     query = query.filter(assignment_visibility(user))
-    return [_assignment_view(db, user, row) for row in query.order_by(
-        JobAssignment.updated_at.desc(), JobAssignment.id.desc()).all()]
+    rows = query.order_by(JobAssignment.updated_at.desc(), JobAssignment.id.desc()).all()
+    owner_names = user_display_names(db, [row.owner_user_id for row in rows])
+    return [_assignment_view(db, user, row, owner_names=owner_names) for row in rows]
 
 
 def get_assignment(db: Session, user: User, assignment_id: int):
@@ -381,4 +389,22 @@ def get_assignment(db: Session, user: User, assignment_id: int):
 def list_assignment_events(db: Session, user: User, assignment_id: int):
     assignment = _get_assignment(db, assignment_id)
     _require_visible(db, user, assignment)
-    return [AssignmentEventOut.model_validate(row) for row in events_for_assignment(db, assignment.id)]
+    rows = events_for_assignment(db, assignment.id)
+    user_ids = {row.actor_id for row in rows}
+    for row in rows:
+        if isinstance(row.payload, dict):
+            for key in ("from_owner_user_id", "to_owner_user_id"):
+                if row.payload.get(key) is not None:
+                    user_ids.add(row.payload[key])
+    names = user_display_names(db, list(user_ids))
+    items = []
+    for row in rows:
+        payload = row.payload if isinstance(row.payload, dict) else {}
+        from_id = payload.get("from_owner_user_id")
+        to_id = payload.get("to_owner_user_id")
+        items.append(AssignmentEventOut.model_validate(row).model_copy(update={
+            "actor_name": names.get(row.actor_id),
+            "from_owner_name": names.get(from_id) if from_id is not None else None,
+            "to_owner_name": names.get(to_id) if to_id is not None else None,
+        }))
+    return items

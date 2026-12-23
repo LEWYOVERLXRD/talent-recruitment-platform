@@ -1,57 +1,50 @@
 <template>
   <div class="resume-panel">
-    <div v-if="canMutate" class="panel-bar">
+    <div class="panel-toolbar">
       <el-upload
+        v-if="canMutate"
+        class="upload-box"
         :disabled="uploading"
         :show-file-list="false"
         accept=".pdf,.docx,.txt"
         :before-upload="beforeUpload"
         :http-request="doUpload"
       >
-        <el-button type="primary" :loading="uploading">上传新版本</el-button>
+        <el-button type="primary" :loading="uploading">
+          <el-icon v-if="!uploading" class="btn-icon"><Upload /></el-icon>
+          上传新版本
+        </el-button>
       </el-upload>
-      <span class="hint">支持 PDF / DOCX / UTF-8 TXT，单文件 ≤ 10 MiB</span>
+      <span v-if="canMutate" class="hint">支持 PDF、Word（DOCX）、TXT，单个文件不超过 10MB（上传后自动解析）</span>
     </div>
-    <el-button class="mb" plain :loading="loading" @click="load">刷新版本</el-button>
 
-    <el-table :data="rows.slice((page - 1) * 20, page * 20)" v-loading="loading" border stripe>
-      <el-table-column label="版本" width="80">
-        <template #default="{ row }">
-          v{{ row.version }}
-          <el-tag v-if="row.is_primary" type="success" size="small" class="ml">主</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="原始文件名" min-width="180">
-        <template #default="{ row }">
-          <span class="file-name">{{ row.original_name ?? '未知' }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="类型/大小" width="130">
-        <template #default="{ row }">
-          {{ (row.file_type ?? '未知').toUpperCase() }} / {{ formatSize(row.file_size) }}
-        </template>
-      </el-table-column>
-      <el-table-column label="解析状态" width="110">
-        <template #default="{ row }">
-          <el-tag :type="parseTag(row.parse_status)" size="small">
-            {{ parseText(row.parse_status) }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="技能抽取" width="110">
-        <template #default="{ row }">
-          <el-tag :type="parseTag(row.extraction_status)" size="small">
-            {{ extractionText(row.extraction_status) }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="上传时间" width="150">
-        <template #default="{ row }">{{ fmt(row.created_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="280" fixed="right">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="openText(row)">正文/解析</el-button>
-          <el-button v-if="canMutate" link type="warning" @click="openSkills(row)">技能核对</el-button>
+    <div v-loading="loading" class="version-list">
+      <article
+        v-for="row in pagedRows"
+        :key="row.id"
+        class="version-card"
+        :class="{ 'is-primary': row.is_primary }"
+      >
+        <div class="version-card__main">
+          <div class="version-card__head">
+            <span class="file-name" :title="row.original_name">{{ row.original_name ?? '未命名简历' }}</span>
+            <span v-if="row.is_primary" class="primary-flag">主简历</span>
+          </div>
+          <div class="version-card__meta">
+            <span class="version-facts">
+              {{ (row.file_type ?? '文件').toUpperCase() }} · {{ formatSize(row.file_size) }} ·
+              {{ fmt(row.created_at).slice(0, 16) }}
+            </span>
+            <span
+              v-if="row.parse_status === 'failed'"
+              class="status-pill status-pill--danger"
+            >识别失败，点击预览重试</span>
+          </div>
+        </div>
+        <div class="version-card__actions">
+          <el-button link type="primary" @click="openText(row)">
+            <el-icon class="btn-icon"><Document /></el-icon>预览
+          </el-button>
           <el-button
             v-if="canMutate && !row.is_primary"
             link
@@ -60,40 +53,56 @@
             :disabled="setting"
             @click="setPrimary(row)"
           >
-            设为主
+            设为主简历
           </el-button>
           <el-button link :loading="row._downloading" @click="download(row)">下载</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination v-if="rows.length > 20" v-model:current-page="page" :page-size="20"
-      :total="rows.length" layout="prev, pager, next" />
+        </div>
+      </article>
+      <el-empty
+        v-if="!loading && rows.length === 0"
+        :description="canMutate ? '暂无简历版本，点击上方「上传新版本」上传第一份简历' : '暂无简历版本'"
+      />
+    </div>
+    <el-pagination
+      v-if="rows.length > 0"
+      class="pager"
+      background
+      layout="total, sizes, prev, pager, next"
+      :page-sizes="[10, 20, 50]"
+      v-model:current-page="page"
+      v-model:page-size="pageSize"
+      :total="rows.length"
+      @size-change="page = 1"
+    />
 
-    <el-empty v-if="!loading && rows.length === 0" description="暂无简历版本" />
-
-    <!-- 正文/解析弹窗 -->
+    <!-- 查看正文弹窗 -->
     <el-dialog
       v-model="textVisible"
-      :title="`正文 · v${detail?.version ?? ''}`"
+      :title="dialogTitle"
       width="min(720px, calc(100vw - 32px))"
       top="6vh"
     >
       <div v-loading="textLoading" class="text-body">
         <el-alert
           v-if="detail && detail.parse_status === 'failed'"
-          :title="`解析失败：${detail.parse_error || '未知原因'}`"
+          title="正文识别失败，请重试，或上传可复制文本的 PDF / Word 文件"
           type="error"
           :closable="false"
           show-icon
           class="mb"
-        />
+        >
+          <details class="parse-error-reason">
+            <summary>查看原始原因</summary>
+            <span>{{ detail.parse_error || '未知原因' }}</span>
+          </details>
+        </el-alert>
         <template v-if="detail && detail.parse_status === 'success'">
           <pre class="parsed-text">{{ detail.parsed_text }}</pre>
-          <div class="frozen-tip">正文解析成功后已冻结，修正正文需上传新版本。</div>
+          <div class="frozen-tip">正文识别完成后不可直接修改，如需修改请上传新版本简历。</div>
         </template>
         <el-empty
           v-else-if="detail && detail.parse_status !== 'failed'"
-          description="尚未解析正文"
+          description="正文尚未识别，可点击下方「识别正文」开始识别"
         />
       </div>
       <template #footer>
@@ -104,7 +113,7 @@
           :loading="textLoading"
           @click="doParse(detail)"
         >
-          {{ detail.parse_status === 'failed' ? '重试解析' : '解析正文' }}
+          {{ detail.parse_status === 'failed' ? '重新识别' : '识别正文' }}
         </el-button>
       </template>
     </el-dialog>
@@ -112,8 +121,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   uploadResume,
   allResumeVersions,
@@ -133,6 +142,7 @@ const loading = ref(false)
 const uploading = ref(false)
 const rows = ref([])
 const page = ref(1)
+const pageSize = ref(20)
 const setting = ref(false)
 let active = true
 let loadSequence = 0
@@ -141,6 +151,14 @@ let textSequence = 0
 const textVisible = ref(false)
 const textLoading = ref(false)
 const detail = ref(null)
+
+const pagedRows = computed(() =>
+  rows.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value),
+)
+const dialogTitle = computed(() => {
+  const version = detail.value?.version
+  return version != null ? `正文 · 第 ${version} 版` : '正文'
+})
 
 function reportError(error) {
   if (!active) return
@@ -154,13 +172,14 @@ function reportError(error) {
 }
 
 function parseText(s) {
-  return { pending: '待解析', success: '已解析', failed: '解析失败' }[s] || s || '-'
+  return { pending: '正文识别中', success: '正文已识别', failed: '正文识别失败' }[s] || '状态未知'
 }
 function extractionText(s) {
-  return { pending: '待抽取', success: '已抽取', failed: '抽取失败' }[s] || s || '-'
+  return { pending: '识别中', success: '已完成', failed: '识别失败' }[s] || '状态未知'
 }
-function parseTag(s) {
-  return { pending: 'info', success: 'success', failed: 'danger' }[s] || 'info'
+function parsePill(s) {
+  return { pending: 'status-pill--info', success: 'status-pill--success', failed: 'status-pill--danger' }[s] ||
+    'status-pill--neutral'
 }
 function fmt(t) {
   return t ? String(t).replace('T', ' ').slice(0, 19) : '未知'
@@ -179,7 +198,7 @@ async function load() {
     const data = await allResumeVersions(props.candidate.id)
     if (!active || sequence !== loadSequence) return
     rows.value = data.map((r) => ({ ...r, _setting: false, _downloading: false }))
-    page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.value.length / 20)))
+    page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.value.length / pageSize.value)))
   } catch (e) {
     if (!active || sequence !== loadSequence) return
     reportError(e)
@@ -193,11 +212,11 @@ function beforeUpload(file) {
   const name = (file.name || '').toLowerCase()
   const okType = /\.(pdf|docx|txt)$/.test(name)
   if (!okType) {
-    ElMessage.warning('仅支持 PDF、DOCX、UTF-8 TXT 文件')
+    ElMessage.warning('仅支持 PDF、Word（DOCX）、TXT 文件')
     return false
   }
   if (file.size > 10 * 1024 * 1024) {
-    ElMessage.warning('单文件不能超过 10 MiB')
+    ElMessage.warning('单个文件不能超过 10MB')
     return false
   }
   return true
@@ -207,10 +226,15 @@ async function doUpload({ file }) {
   if (uploading.value) return
   uploading.value = true
   try {
-    await uploadResume(props.candidate.id, file)
+    const created = await uploadResume(props.candidate.id, file)
     if (!active) return
-    ElMessage.success('上传成功')
+    ElMessage.success('上传成功，正在后台识别正文')
     await load()
+    // 自动静默解析正文，业务人员无需再手动点「识别正文」
+    const targetId = created?.id ?? rows.value[0]?.id
+    if (targetId != null) {
+      parseResume(targetId).then(() => load()).catch(() => load())
+    }
   } catch (e) {
     reportError(e)
   } finally {
@@ -241,7 +265,7 @@ async function doParse(row) {
     const d = await parseResume(row.id)
     if (!active || sequence !== textSequence) return
     detail.value = d
-    ElMessage.success('解析完成')
+    ElMessage.success('正文识别完成')
     await load()
   } catch (e) {
     if (!active || sequence !== textSequence) return
@@ -259,6 +283,7 @@ async function doParse(row) {
 async function setPrimary(row) {
   if (setting.value) return
   setting.value = true
+  // 乐观锁：携带当前主简历 id，服务端校验通过才切换
   const currentPrimary = rows.value.find((r) => r.is_primary)
   row._setting = true
   try {
@@ -296,44 +321,165 @@ onBeforeUnmount(() => { active = false; ++loadSequence; ++textSequence })
 </script>
 
 <style scoped>
-.panel-bar {
+.panel-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
   flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
 }
+
+.upload-box {
+  display: inline-flex;
+}
+
 .hint {
-  color: #909399;
+  color: var(--app-muted);
   font-size: 12px;
 }
-.ml {
-  margin-left: 6px;
+
+.toolbar-spring {
+  flex: 1;
 }
+
+.btn-icon {
+  margin-right: 4px;
+}
+
+.version-list {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.version-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+
+.version-card.is-primary {
+  border-color: #c7d9fb;
+  background: #f8faff;
+  box-shadow: inset 3px 0 0 0 var(--app-primary);
+}
+
+.version-card__main {
+  flex: 1;
+  min-width: 220px;
+}
+
+.version-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.version-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.primary-flag {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--app-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .file-name {
-  word-break: break-all;
+  font-weight: 600;
+  color: var(--app-text-title);
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
+
+.version-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.version-facts {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.version-card__actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.pager {
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+
 .text-body {
   min-height: 160px;
 }
+
 .mb {
   margin-bottom: 12px;
 }
+
 .parsed-text {
   margin: 0;
   max-height: 46vh;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  background: #f5f7fa;
-  padding: 12px;
-  border-radius: 4px;
+  background: #f8fafc;
+  border: 1px solid var(--app-border);
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-family: inherit;
   font-size: 13px;
   line-height: 1.7;
 }
+
 .frozen-tip {
   margin-top: 8px;
-  color: #909399;
+  color: var(--app-muted);
   font-size: 12px;
+}
+
+.parse-error-reason {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.parse-error-reason summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.parse-error-reason span {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  opacity: 0.85;
 }
 </style>

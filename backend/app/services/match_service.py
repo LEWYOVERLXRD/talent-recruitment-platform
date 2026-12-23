@@ -20,7 +20,8 @@ from app.models.match_analysis import MatchAnalysis
 from app.models.job import JobStatus
 from app.models.resume import Resume
 from app.models.user import User, UserRole
-from app.schemas.match_analysis import MatchCreateRequest, ModelMatch
+from app.schemas.match_analysis import MatchAnalysisOut, MatchCreateRequest, MatchSummary, ModelMatch
+from app.services.display_names import display_name, job_titles, resume_names, user_display_names
 from app.services.match_inputs import capture
 from app.services import llm
 from app.services.candidate_access import can_access_candidate, candidate_visibility
@@ -35,7 +36,7 @@ SYSTEM_PROMPT = """你是一名资深猎头顾问与 AI 人岗匹配专家。请
 输出要求：只返回合法 JSON，不要返回任何解释、Markdown 代码块或额外文字。
 
 JSON 必须包含以下字段：
-- match_score：匹配得分，0 到 100 的数值，信息不足时为 null。
+- match_score：匹配得分，0 到 100 的数值。只要提供了岗位要求且候选人存在任一有效背景或技能信息，请基于已知信息给出保守区间评分，不得随意返回 null；仅在候选人完全无任何有效信息时才可为 null。
 - match_points：候选人符合岗位要求的点，字符串数组，2~5 条。
 - mismatch_points：候选人暂不符合或需进一步确认的点，字符串数组，1~4 条。
 - extracted_skills：从候选人信息中抽取出的技能关键词，字符串数组。
@@ -142,7 +143,7 @@ def run_match(
         raise HTTPException(409, "匹配输入或承接轮次已变化，结果未保存")
     snapshot.update(system_prompt=system, user_prompt=prompt, model_used=model_used)
 
-    return create_match_analysis(
+    record = create_match_analysis(
         db,
         job_id=job.id,
         candidate_id=candidate.id,
@@ -158,6 +159,12 @@ def run_match(
         job_version=job.version,
         input_snapshot=snapshot,
     )
+    db.refresh(record)
+    return MatchAnalysisOut.model_validate(record).model_copy(update={
+        "job_title": job.title,
+        "resume_name": resume.original_name,
+        "executed_by_name": display_name(current_user),
+    })
 
 
 def _authorized_after_match(user, job, candidate, assignments, memberships, providers, agencies):
@@ -212,7 +219,7 @@ def list_match_page(
         raise HTTPException(status_code=403, detail="当前角色无权查看匹配结果")
     page = max(1, page)
     size = max(1, min(100, size))
-    return list_match_analyses(
+    total, rows = list_match_analyses(
         db,
         job_id=job_id,
         candidate_id=candidate_id,
@@ -220,6 +227,15 @@ def list_match_page(
         offset=(page - 1) * size,
         limit=size,
     )
+    titles = job_titles(db, [row.job_id for row in rows])
+    names = resume_names(db, [row.resume_id for row in rows])
+    users = user_display_names(db, [row.executed_by for row in rows])
+    items = [MatchSummary.model_validate(row).model_copy(update={
+        "job_title": titles.get(row.job_id),
+        "resume_name": names.get(row.resume_id),
+        "executed_by_name": users.get(row.executed_by),
+    }) for row in rows]
+    return total, items
 
 
 def get_match_detail(db: Session, *, current_user: User, match_id: int) -> MatchAnalysis:
@@ -238,4 +254,11 @@ def get_match_detail(db: Session, *, current_user: User, match_id: int) -> Match
             Job.id == record.job_id, task_visibility(current_user, same_candidate=True)
         ).first() is None:
             raise HTTPException(403, "当前已无该需求的任务权限")
-    return record
+    titles = job_titles(db, [record.job_id])
+    names = resume_names(db, [record.resume_id])
+    users = user_display_names(db, [record.executed_by])
+    return MatchAnalysisOut.model_validate(record).model_copy(update={
+        "job_title": titles.get(record.job_id),
+        "resume_name": names.get(record.resume_id),
+        "executed_by_name": users.get(record.executed_by),
+    })

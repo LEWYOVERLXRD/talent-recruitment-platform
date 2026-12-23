@@ -9,6 +9,7 @@
 - `backend/alembic/script.py.mako`：迁移脚本模板。
 - `backend/alembic/versions/`：版本迁移脚本目录。
   - `0001_baseline_20_tables.py`：全量基线迁移（对应历史 001~009 增量迁移收敛后的 20 张业务表结构）。
+  - `0002_interview_question_sets.py`：增量迁移，新增企业面试题组表 `interview_question_sets`（当前 head，共 21 张业务表）。
 
 ## 历史迁移与演进关系
 
@@ -42,22 +43,25 @@ Alembic 版本 `0001` 收敛上述全部成果，作为全新部署的标准全�
 ## 适用场景与操作规范
 
 ### 1. 全新环境部署（空库初始化）
-- **适用条件**：全新的、没有任何业务表的 MySQL 8.0 数据库。
+- **适用条件**：全新的、没有任何业务表的 MySQL 8.0 数据库（`backend/.env` 中 `DB_NAME` 与空库名一致）。
 - **执行方式**：在 `backend` 目录下执行：
   ```bash
   alembic upgrade head
+  alembic current
   ```
-- **行为结果**：从零创建 20 张业务表，并自动在 `alembic_version` 中登记版本为 `0001`。
+- **行为结果**：从零创建 **21 张业务表**（连同 `alembic_version` 共 22 张表），并在 `alembic_version` 中登记当前 head 版本为 `0002`。
 - **启动保证**：若空库未经迁移直接启动后端应用，应用启动时的 `verify_db_ready()` 会拒绝启动并输出明确提示，避免非受控建表。
 
-### 2. 存量库接入（已运行 009 结构的现有库）
-- **适用条件**：数据库已具备 20 张业务表，且通过结构审计确认与 `0001` 基线 100% 一致。
-- **执行方式**：在 `backend` 目录下执行版本登记：
+### 2. 存量库接入（已核对与 `0001` 一致的未登记存量库）
+- **适用条件**：数据库已具备 20 张业务表，且**已核对物理结构与 `0001` 基线完全一致**，但尚未在 `alembic_version` 登记版本。
+- **执行方式**：**先完成全量备份**，然后在 `backend` 目录下先登记基线版本，再升级到当前 head（`0002`）：
   ```bash
   alembic stamp 0001
+  alembic upgrade head
+  alembic current
   ```
-- **严禁事项**：严禁在存量库上直接执行 `alembic upgrade head`，否则会导致重复建表冲突（MySQL 1050）。
-- **启动校验**：若存量库未登记版本即启动应用，`verify_db_ready()` 将拦截启动并提示先比对基线后执行 stamp。
+- **严禁事项**：严禁在未登记的存量库上直接执行 `alembic upgrade head`，否则会导致重复建表冲突（MySQL 1050）；未核对结构一致前严禁直接 `stamp`。
+- **启动校验**：若存量库未登记版本或落后于 `0002 (head)` 即启动应用，`verify_db_ready()` 将拦截启动并提示先比对基线、备份后再执行 `stamp 0001` 与 `upgrade head`。
 
 ### 3. 基线不可回退与撤销登记规范
 - **禁止基线 downgrade**：`0001_baseline_20_tables.py` 的 `downgrade()` 显式禁止执行。执行 `alembic downgrade base` 或 `downgrade -1` 将直接抛出 `RuntimeError`，严格杜绝误删整库业务表的灾难性事故。

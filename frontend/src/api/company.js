@@ -15,6 +15,10 @@ export function listCompanyMembers() {
   return request.get('/api/v1/companies/me/members')
 }
 
+export function updateCompanyMemberRole(userId, companyRole) {
+  return request.patch(`/api/v1/companies/me/members/${userId}`, { company_role: companyRole })
+}
+
 export function listCompanyInvitations() {
   return request.get('/api/v1/companies/me/invitations')
 }

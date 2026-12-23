@@ -51,8 +51,35 @@ class Settings(BaseSettings):
     LLM_FALLBACK_MODEL: str = ""
     LLM_FALLBACK_BASE_URL: str = ""  # 留空则复用 LLM_BASE_URL
 
+    # 技能抽取：本机推理 worker（可选实验接入；默认 llm 保持既有路线不变）
+    # - SKILL_EXTRACT_BACKEND：llm（默认，原路线）| local_worker（本机 rbt3+LoRA worker）
+    # - 配置为 local_worker 时：worker 不可用/响应非法/证据校验失败一律 502，禁止静默回退 LLM
+    SKILL_EXTRACT_BACKEND: str = "llm"
+    SKILL_WORKER_URL: str = ""  # 例：http://127.0.0.1:8766（仅回环）
+    SKILL_WORKER_TIMEOUT_SECONDS: float = 120.0
+
+    # 混合语义召回：本机 BGE 向量 worker（可选实验接入）
+    # - EMBED_WORKER_URL 留空时，服务层自动复用 SKILL_WORKER_URL
+    # - worker 不可用/未配置时自动降级为纯 Python 词面 TF-IDF 检索，不阻塞召回
+    EMBED_WORKER_URL: str = ""  # 例：http://127.0.0.1:8766（仅回环）
+    EMBED_WORKER_TIMEOUT_SECONDS: float = 15.0
+
     # 私有简历目录，不挂载到静态资源
     RESUME_STORAGE_DIR: Path = BASE_DIR / "private_uploads" / "resumes"
+
+    # Redis（滑动窗口限流 + BGE 向量 L2 共享缓存）；留空则自动降级内存/关闭 L2
+    REDIS_URL: str = ""
+    REDIS_SOCKET_TIMEOUT_SECONDS: float = 1.5
+
+    # 滑动窗口限流（按路径分桶，每分钟上限）
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_LOGIN_PER_MIN: int = 20
+    RATE_LIMIT_AI_PER_MIN: int = 15
+    RATE_LIMIT_DEFAULT_PER_MIN: int = 180
+
+    # BGE 向量 L2 Redis 缓存 TTL（秒）与结构化 JSON 访问日志开关
+    EMBED_CACHE_TTL_SECONDS: int = 86400
+    STRUCTURED_LOG_ENABLED: bool = True
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

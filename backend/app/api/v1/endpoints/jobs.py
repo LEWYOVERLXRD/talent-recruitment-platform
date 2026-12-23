@@ -1,5 +1,5 @@
 """招聘需求（Job）接口模块（方案B：猎头核心）"""
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
@@ -13,7 +13,8 @@ from app.schemas.job import (
     JobStatusChange,
     JobUpdate,
 )
-from app.services import job_service
+from app.schemas.recall import CandidateRecallRequest, CandidateRecallResponse
+from app.services import job_service, recall_service
 from app.schemas.job_assignment import AssignmentListItem, InvitationCreate
 from app.services.assignment_service import invite_provider
 
@@ -126,3 +127,15 @@ def invite(job_id: int, payload: InvitationCreate, db: Session = Depends(get_db)
            current_user: User = Depends(require_role(UserRole.recruiter))):
     return invite_provider(db, current_user, job_id, payload.provider_kind,
                            payload.target_id, payload.expected_version)
+
+
+@router.post("/{job_id}/recall-candidates", response_model=CandidateRecallResponse, summary="AI 混合语义召回候选人（以岗找人 Top-K）")
+def recall_candidates(
+    job_id: int,
+    payload: CandidateRecallRequest = Body(default_factory=CandidateRecallRequest),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(UserRole.headhunter, UserRole.admin)),
+):
+    return recall_service.recall_candidates_for_job(
+        db, current_user=current_user, job_id=job_id, payload=payload
+    )

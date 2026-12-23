@@ -52,6 +52,7 @@ class AssignmentListItem(BaseModel):
     has_current_authorization: bool = False
     contact_person: str | None = None
     contact_info: str | None = None
+    owner_name: str | None = None
 
 
 class AssignmentEventOut(BaseModel):
@@ -65,6 +66,9 @@ class AssignmentEventOut(BaseModel):
     reason: str | None = None
     payload: dict | None = None
     created_at: datetime
+    actor_name: str | None = None
+    from_owner_name: str | None = None
+    to_owner_name: str | None = None
 
 
 class AssignmentPage(BaseModel):

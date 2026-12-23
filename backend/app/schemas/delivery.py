@@ -33,6 +33,8 @@ class CommunicationOut(BaseModel):
     follow_up_at: datetime | None
     created_by: int | None
     created_at: datetime | None
+    job_title: str | None = None
+    created_by_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -89,6 +91,12 @@ class RecommendationFeedbackCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class RecommendationReopen(BaseModel):
+    expected_version: int = Field(..., ge=1)
+    reason: str = Field(..., min_length=1, max_length=5000)
+    model_config = ConfigDict(extra="forbid")
+
+
 class RecommendationFeedbackOut(BaseModel):
     id: int
     recommendation_id: int
@@ -100,6 +108,7 @@ class RecommendationFeedbackOut(BaseModel):
     to_status: str
     recommendation_version: int
     created_at: datetime | None
+    actor_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

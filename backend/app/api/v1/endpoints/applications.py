@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_role
 from app.models import Application, Candidate, Job, Resume, User, UserRole
-from app.schemas.application import ApplicationCreate, ApplicationInternalOut, ApplicationMineOut, ApplicationReviewUpdate, ApplicationStatusUpdate
+from app.schemas.application import ApplicationCreate, ApplicationInternalOut, ApplicationMineOut, ApplicationRevertRequest, ApplicationReviewUpdate, ApplicationStatusUpdate
 from app.services import jobseeker_service, resume_files
 
 router = APIRouter(prefix="/applications", tags=["求职投递"])
@@ -32,6 +32,8 @@ def mine_out(db, row: Application) -> ApplicationMineOut:
 def internal_out(db, row: Application) -> ApplicationInternalOut:
     base = mine_out(db, row)
     kind = row.record_kind.value if hasattr(row.record_kind, "value") else row.record_kind
+    status_val = row.status.value if hasattr(row.status, "value") else row.status
+    review_val = row.review_status.value if hasattr(row.review_status, "value") else row.review_status
     if kind == "duplicate":
         data = base.model_dump()
         data.update({
@@ -51,7 +53,8 @@ def internal_out(db, row: Application) -> ApplicationInternalOut:
         "rejection_reason_category": row.rejection_reason_category,
         "rejection_reason_note": row.rejection_reason_note,
         "publisher_user_id": row.publisher_user_id, "review_note": row.review_note,
-        "can_recommend": (row.review_status.value if hasattr(row.review_status, "value") else row.review_status) in ("pending", "not_recommended"),
+        "can_recommend": (review_val in ("pending", "not_recommended")
+                          and status_val != "withdrawn" and kind != "duplicate"),
         "working_candidate_id": row.working_candidate_id, "record_kind": kind,
         "visibility_message": None,
     })
@@ -68,6 +71,11 @@ def create(payload: ApplicationCreate, db: Session = Depends(get_db), user: User
 @router.get("/me", response_model=list[ApplicationMineOut], summary="求职者查看我的投递")
 def mine(db: Session = Depends(get_db), user: User = Depends(require_role(UserRole.jobseeker))):
     return [mine_out(db, row) for row in jobseeker_service.list_my_applications(db, user)]
+
+
+@router.post("/{application_id}/withdraw", response_model=ApplicationMineOut, summary="求职者撤回自己的投递")
+def withdraw(application_id: int, db: Session = Depends(get_db), user: User = Depends(require_role(UserRole.jobseeker))):
+    return mine_out(db, jobseeker_service.withdraw_my_application(db, user, application_id))
 
 
 @router.get("", response_model=list[ApplicationInternalOut], summary="猎头查看自己发布岗位收到的投递")
@@ -87,6 +95,12 @@ def download_application_resume(application_id: int, db: Session = Depends(get_d
 def update_status(application_id: int, payload: ApplicationStatusUpdate, db: Session = Depends(get_db),
                   user: User = Depends(require_role(UserRole.admin, UserRole.headhunter))):
     return internal_out(db, jobseeker_service.update_application_status(db, user, application_id, payload))
+
+
+@router.post("/{application_id}/revert", response_model=ApplicationInternalOut, summary="回退投递上一状态")
+def revert(application_id: int, payload: ApplicationRevertRequest, db: Session = Depends(get_db),
+           user: User = Depends(require_role(UserRole.admin, UserRole.headhunter))):
+    return internal_out(db, jobseeker_service.revert_application_status(db, user, application_id, payload))
 
 
 @router.post("/{application_id}/review", response_model=ApplicationInternalOut, summary="猎头审核求职投递")

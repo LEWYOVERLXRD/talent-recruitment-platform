@@ -51,8 +51,11 @@ class MatchAnalysisOut(BaseModel):
     executed_by: int | None = None
     job_version: int | None = None
     input_snapshot: dict | None = None
+    job_title: str | None = None
+    resume_name: str | None = None
+    executed_by_name: str | None = None
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
 
 class MatchSummary(BaseModel):
@@ -65,7 +68,10 @@ class MatchSummary(BaseModel):
     match_score: float | None = None
     model_used: str | None = None
     created_at: datetime | None = None
-    model_config = ConfigDict(from_attributes=True)
+    job_title: str | None = None
+    resume_name: str | None = None
+    executed_by_name: str | None = None
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
 
 class MatchAnalysisListResponse(BaseModel):

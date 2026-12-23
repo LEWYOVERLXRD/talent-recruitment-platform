@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Agency, AgencyMember, AssignmentEvent, Candidate, Job, JobAssignment, ServiceProvider, User, UserRole
+from app.services.display_names import agency_names
 
 
 def mutation(function):
@@ -78,7 +79,7 @@ def provider_for_user(db, user):
     return provider
 
 
-def member_output(db, member):
+def member_output(db, member, agency_name=None):
     user = db.get(User, member.user_id)
     return {
         "id": member.id, "agency_id": member.agency_id, "user_id": member.user_id,
@@ -87,6 +88,7 @@ def member_output(db, member):
         "username": user.username if user else None,
         "real_name": user.real_name if user else None,
         "enabled": user.enabled if user else None,
+        "agency_name": agency_name,
     }
 
 
@@ -99,8 +101,10 @@ def get_context(db, user):
     invitations = db.query(AgencyMember).join(Agency, Agency.id == AgencyMember.agency_id).filter(
         AgencyMember.user_id == user.id, AgencyMember.status == "invited", Agency.status == "active"
     ).order_by(AgencyMember.id).all()
-    return {"agency": agency, "membership": member_output(db, member) if member else None,
-            "invitations": [member_output(db, row) for row in invitations]}
+    invitation_agencies = agency_names(db, [row.agency_id for row in invitations])
+    return {"agency": agency,
+            "membership": member_output(db, member, agency.name if agency else None) if member else None,
+            "invitations": [member_output(db, row, invitation_agencies.get(row.agency_id)) for row in invitations]}
 
 
 def list_agencies(db, user, page, size):
@@ -153,7 +157,7 @@ def list_members(db, user, agency_id):
     query = db.query(AgencyMember).filter(AgencyMember.agency_id == agency_id)
     if user.role != UserRole.admin and member.role != "manager":
         query = query.filter(AgencyMember.status == "active")
-    return [member_output(db, row) for row in query.order_by(AgencyMember.id).all()]
+    return [member_output(db, row, agency.name) for row in query.order_by(AgencyMember.id).all()]
 
 
 @mutation
@@ -173,7 +177,7 @@ def invite_member(db, user, agency_id, payload):
                               status="invited", invited_by=user.id)
     db.add(invitation)
     db.flush()
-    return member_output(db, invitation)
+    return member_output(db, invitation, agency.name)
 
 
 def member_in_agency(db, agency_id, member_id):
@@ -203,7 +207,7 @@ def decide_invitation(db, user, agency_id, member_id, payload):
     else:
         member.status = "declined"
     db.flush()
-    return member_output(db, member)
+    return member_output(db, member, agency.name)
 
 
 def protect_last_manager(db, agency_id, member):
@@ -232,7 +236,7 @@ def change_member_role(db, user, agency_id, member_id, payload):
         protect_last_manager(db, agency_id, member)
     member.role = payload.role
     db.flush()
-    return member_output(db, member)
+    return member_output(db, member, agency.name)
 
 
 @mutation
@@ -284,7 +288,7 @@ def leave_member(db, user, agency_id, member_id, payload):
     member.status = "left"
     member.left_at = datetime.now()
     db.flush()
-    return member_output(db, member)
+    return member_output(db, member, agency.name)
 
 
 @mutation
@@ -296,4 +300,4 @@ def cancel_invitation(db, user, agency_id, member_id):
         raise HTTPException(409, "只能取消待处理邀请")
     member.status = "cancelled"
     db.flush()
-    return member_output(db, member)
+    return member_output(db, member, agency.name)

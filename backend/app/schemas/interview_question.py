@@ -51,7 +51,7 @@ class ModelInterviewQuestions(BaseModel):
 
 class InterviewQuestionSetOut(BaseModel):
     """单次生成的面试题组响应"""
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
     id: int
     recommendation_id: int

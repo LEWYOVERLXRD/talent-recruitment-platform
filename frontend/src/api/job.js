@@ -53,3 +53,9 @@ export function getJobProfile(id) {
 export function inviteProvider(jobId, payload) {
   return request.post(`/api/v1/jobs/${jobId}/invitations`, payload)
 }
+
+// AI 混合语义召回候选人 POST /api/v1/jobs/{id}/recall-candidates
+// 请求体：{ top_k, mode: hybrid/semantic/lexical }；权限过滤与打分在后端完成
+export function recallJobCandidates(jobId, payload = { top_k: 10, mode: 'hybrid' }) {
+  return request.post(`/api/v1/jobs/${jobId}/recall-candidates`, payload, { businessStatus: true, timeout: 60000 })
+}

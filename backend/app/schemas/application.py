@@ -25,6 +25,11 @@ class ApplicationReviewUpdate(BaseModel):
     review_note: str | None = Field(None, max_length=2000)
 
 
+class ApplicationRevertRequest(BaseModel):
+    reason: str | None = Field(None, max_length=500)
+    model_config = ConfigDict(extra="forbid")
+
+
 class ApplicationMineOut(BaseModel):
     id: int
     job_id: int

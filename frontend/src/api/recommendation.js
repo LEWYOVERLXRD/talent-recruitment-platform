@@ -87,3 +87,16 @@ export function generateInterviewQuestions(id, payload = {}) {
     businessStatus: true,
   })
 }
+
+// 企业端误拒后重新考虑 POST /api/v1/recommendations/{id}/reopen
+// 请求体：{ expected_version, reason }（reason 必填）
+export function reopenRecommendation(id, payload) {
+  return request.post(`/api/v1/recommendations/${id}/reopen`, payload, {
+    businessStatus: true,
+  })
+}
+
+// 删除未交付草稿 DELETE /api/v1/recommendations/{id}
+export function deleteRecommendation(id) {
+  return request.delete(`/api/v1/recommendations/${id}`, { businessStatus: true })
+}

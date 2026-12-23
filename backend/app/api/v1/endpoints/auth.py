@@ -1,6 +1,7 @@
 """认证接口：注册、登录、忘记密码（密保）"""
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_db
 from app.crud.user import get_user_by_username
@@ -54,7 +55,7 @@ async def login(request: Request, db: Session = Depends(get_db)):
         username = str(form.get("username") or "").strip()
         password = str(form.get("password") or "")
 
-    user = authenticate_user(db, username, password)
+    user = await run_in_threadpool(authenticate_user, db, username, password)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

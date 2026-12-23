@@ -1,0 +1,16 @@
+.git
+node_modules
+dist
+.venv*
+__pycache__
+**/__pycache__
+.pytest_cache
+.env
+.env.*
+!.env.example
+private_uploads
+.local
+runtime
+*.pt
+*.onnx
+*.db

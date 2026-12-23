@@ -1,0 +1,222 @@
+{
+  "meta": {
+    "generated_by": "数据与许可组",
+    "accessed_date": "2026-11-24",
+    "accessed_time_range": "19:10-20:05 +08:00",
+    "protocol_refs": [
+      "PROTOCOL.md §6",
+      "PROTOCOL.md §11"
+    ],
+    "verification_methods": [
+      "huggingface_hub 1.31.0 HfApi().list_datasets(search=...) / dataset_info()（约35个中英文关键词 + filter=language:zh）",
+      "webfetch 页面级验证（HF 数据集页/README 原文、GitHub 仓库 README、O*NET/ESCO 官方页面）"
+    ],
+    "constraints": "只做元数据/页面级验证，未下载语料正文文件；未 pip install；本地 CPU",
+    "summary": {
+      "experiment_b_chinese_job_corpus": "缺口确认：无权利方许可明确的中文岗位描述语料，本轮使用合成代理 ml/data/job_proxy/job_proxy.jsonl（标注组所有）",
+      "skill_vocab_references": "O*NET 31.0（CC BY 4.0，已验证）与 ESCO v1.2.1（免费任意目的复用+署名，已验证）许可明确可参考，但均非中文",
+      "reference_ner_datasets": "MSRA NER / Weibo NER / CLUENER 常见分发渠道均无许可声明，仅记录状态不使用"
+    }
+  },
+  "chinese_job_corpus_candidates": [
+    {
+      "name": "China AI Jobs Tracker（中国 AI 大厂岗位跟踪数据集）",
+      "hf_id": "Bingapplier/china-ai-jobs",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/Bingapplier/china-ai-jobs",
+        "https://github.com/Cynthia-Oakley/ai-jobs-tracker"
+      ],
+      "license_declared": "CC-BY-4.0（上传者声明，HF 卡片 license 字段）",
+      "license_holder_chain": "不完整：JD 文本著作权属各公司（腾讯/字节/百度/小米/阿里/智谱/MiniMax/百川/零一万物/DeepSeek/月之暗面/阶跃星辰等16个官方招聘源），CC BY 4.0 非权利方授予；README 注明“岗位最终解释权归各公司所有”",
+      "content": "约19.4k行中文岗位JD全文（jd_text=职责+要求），个人项目每日爬取各公司官方公开招聘页；含8大类分类、社招/校招/实习、URL等",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + HF 页面预览 + README 原文 + GitHub 源仓库 README",
+      "verdict": "本轮不使用（许可链条不完整）；内容最匹配的真实候选，记录供后续合规评估",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "Job Market Intelligence Corpus",
+      "hf_id": "Shifat2110724169/job-market-intel-corpus",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/Shifat2110724169/job-market-intel-corpus",
+        "https://github.com/sifatkarim870-cyber/job-market-intelligence/blob/main/docs/DATA_LICENSE.md"
+      ],
+      "license_declared": "CC-BY-4.0（数据，上传者声明）/ MIT（代码）",
+      "license_holder_chain": "不完整：133个招聘板爬取聚合的第三方内容，上传者单方声明",
+      "content": "174,422行多语言岗位数据；波斯语45.6%、英语约25%；中文来自51job与台湾104/1111/518；99.8%描述已用NLLB-200译为英文",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + README 原文",
+      "verdict": "不适用（中文占少数且已被译为英文，许可链不完整）",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "china_job（LinkedIn 中国岗位聚合）",
+      "hf_id": "ngtranai09/china_job",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/ngtranai09/china_job"
+      ],
+      "license_declared": null,
+      "license_holder_chain": "无任何许可声明（cardData 无 license、无 license tag）",
+      "content": "8.67k行，job_link 指向 linkedin.com，正文来源于猎聘/智联招聘",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + HF 页面预览",
+      "verdict": "不可用（无许可）",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "Lagou Tech Jobs Scraper 样本（logiover / gansusu 两副本）",
+      "hf_id": "logiover/lagou-tech-jobs-scraper-sample-data",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/logiover/lagou-tech-jobs-scraper-sample-data",
+        "https://apify.com/logiover/lagou-tech-jobs-scraper"
+      ],
+      "license_declared": "CC-BY-4.0（上传者声明）",
+      "license_holder_chain": "不完整：拉勾网商业平台爬取；README 自认 Source websites retain their own terms of service",
+      "content": "仅100行 Apify 爬虫演示样本，样本预览中 jobDescription 字段为 null",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + README 原文（含样本 JSON）",
+      "verdict": "不适用（样本100行、JD为空、ToS 风险）",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "Chinese Job Skills Dataset for Former Prisoners",
+      "hf_id": "xanyang1020/Chinese_job_skills_dataset_for_former_prisoners",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/xanyang1020/Chinese_job_skills_dataset_for_former_prisoners"
+      ],
+      "license_declared": "CC-BY-4.0（自建数据集，链条清晰）",
+      "license_holder_chain": "完整（阿拉伯语原创→英译→中译，上传者自建）",
+      "content": "求职用技能/任务表述对（Input_ZH/Description_ZH），机器翻译中文，非岗位描述",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + README 原文",
+      "verdict": "不适用（内容与岗位语料需求不匹配，许可本身干净）",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "AI_Job_DataSet_1000_list",
+      "hf_id": "RocXuLi/AI_Job_DataSet_1000_list",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/RocXuLi/AI_Job_DataSet_1000_list"
+      ],
+      "license_declared": "AFL-3.0",
+      "license_holder_chain": "未验证：README 仅 YAML 头无正文，无内容/来源描述，唯一文件 res.csv",
+      "content": "未验证（1K-10K行，language:zh，task: text2text-generation）",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + README（无正文可核）",
+      "verdict": "未验证——不使用",
+      "usable_for_training_this_round": false
+    },
+    {
+      "name": "resume-job-description-fit",
+      "hf_id": "cnamuangtoun/resume-job-description-fit",
+      "first_hand_urls": [
+        "https://huggingface.co/datasets/cnamuangtoun/resume-job-description-fit"
+      ],
+      "license_declared": null,
+      "license_holder_chain": "无许可声明（无 README、cardData 为 None）",
+      "content": "中文简历+JD匹配数据集（train/test CSV），含简历个人信息",
+      "accessed_date": "2026-11-24",
+      "verification": "HF API 元数据 + README 404",
+      "verdict": "不可用（无许可 + 个人信息风险）",
+      "usable_for_training_this_round": false
+    }
+  ],
+  "skill_vocab_sources": [
+    {
+      "name": "O*NET 31.0 Database",
+      "publisher": "U.S. Department of Labor, Employment and Training Administration (USDOL/ETA)",
+      "first_hand_urls": [
+        "https://www.onetcenter.org/database.html",
+        "https://www.onetcenter.org/license_db.html"
+      ],
+      "license": "CC-BY-4.0（许可页明文：Creative Commons Attribution 4.0 International License）",
+      "attribution_requirements": "注明 O*NET 31.0 Database 与 USDOL/ETA 为源；链接许可；标明修改；O*NET® 商标须规范使用",
+      "relevant_files": [
+        "Software Skills (31,821行)",
+        "Essential Skills (18,200行)",
+        "Transferable Skills (45,500行)"
+      ],
+      "accessed_date": "2026-11-24",
+      "verification": "webfetch database.html 与 license_db.html 原文",
+      "verdict": "许可明确，可作技能词表参考（英文，中文词表需自行映射）",
+      "usable": true
+    },
+    {
+      "name": "ESCO v1.2.1",
+      "publisher": "European Commission (DG Employment, Social Affairs and Inclusion)",
+      "first_hand_urls": [
+        "https://esco.ec.europa.eu/en/use-esco/download",
+        "https://esco.ec.europa.eu/en/about-esco/faq",
+        "https://commission.europa.eu/legal-notice_en"
+      ],
+      "license": "免费任意目的复用（Commission Decision 2011/833/EU）+ 署名 + 修改须注明；欧委会法律声明：EU 拥有内容默认 CC BY 4.0",
+      "attribution_requirements": "服务/工具集成须声明 'This service uses the ESCO classification of the European Commission'；文档引用需类似署名；修改版本须明确标注",
+      "relevant_files": [
+        "skills/competences 支柱（preferred/alternative labels、技能层级）",
+        "occupations 支柱"
+      ],
+      "languages": "28 种 ESCO 语言（不含中文）",
+      "accessed_date": "2026-11-24",
+      "verification": "webfetch 下载页 + FAQ 许可问答 + 欧委会法律声明原文",
+      "verdict": "许可明确，可作技能词表结构/方法论参考（无中文，不解决中文语料缺口）",
+      "usable": true
+    }
+  ],
+  "reference_ner_datasets_status_only": [
+    {
+      "name": "MSRA NER",
+      "origin": "SIGHAN 2006 bakeoff（MSRA）",
+      "first_hand_urls": [
+        "https://github.com/OYE93/Chinese-NLP-Corpus",
+        "https://huggingface.co/datasets/levow/msra_ner"
+      ],
+      "license": "不明确：分发仓库 README 无许可声明；HF 全部镜像（levow/msra_ner、PassbyGrocer/msra-ner 等7个）卡片 license 均为 None",
+      "accessed_date": "2026-11-24",
+      "verification": "GitHub README 原文 + HF API 搜索（7镜像 card_license 全 None）",
+      "status": "仅记录，不使用"
+    },
+    {
+      "name": "Weibo NER",
+      "origin": "LatticeLSTM（ACL 2018, jiesutd）分发",
+      "first_hand_urls": [
+        "https://github.com/jiesutd/LatticeLSTM",
+        "https://huggingface.co/datasets/hltcoe/weibo_ner"
+      ],
+      "license": "不明确：仓库无 LICENSE、README 无许可条款（数据经网盘分发）；HF 镜像（6个）card_license 全 None",
+      "accessed_date": "2026-11-24",
+      "verification": "GitHub README 原文 + HF API 搜索（6镜像 card_license 全 None）",
+      "notes": "同仓库 Resume NER 数据爬取自新浪财经高管简历，含个人信息，本实验不使用",
+      "status": "仅记录，不使用"
+    },
+    {
+      "name": "CLUENER 2020",
+      "origin": "CLUE benchmark；数据源自 THUCTC（新浪新闻 RSS）",
+      "first_hand_urls": [
+        "https://github.com/CLUEbenchmark/CLUENER2020"
+      ],
+      "license": "不明确：仓库无 LICENSE 文件（文件列表核验），数据经 cluebenchmarks.com 分发未见许可条款；HF 镜像 card_license 全 None",
+      "accessed_date": "2026-11-24",
+      "verification": "GitHub 仓库页面（文件列表）+ HF API",
+      "notes": "train 10,748 / dev 1,343，10 类实体",
+      "status": "仅记录，不使用"
+    }
+  ],
+  "experiment_b_fallback": {
+    "decision": "按 PROTOCOL §6 使用合成岗位代理语料",
+    "file": "ml/data/job_proxy/job_proxy.jsonl",
+    "owner": "标注及拆分组（本组不改动）",
+    "schema": {
+      "id": "jobp-0001",
+      "source": "synthetic_proxy",
+      "text": "...",
+      "mentions": [
+        {
+          "skill": "Java",
+          "start": 0,
+          "end": 4
+        }
+      ]
+    },
+    "rationale": "公开中文岗位语料无权利方许可明确的来源；缺失语境标签不计作语境分类负例，仅监督技能边界"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "system": "LORA_frozen_base",
+  "protocol": "ml/lora_compare/PROTOCOL_LORA.md v1.0.1",
+  "seed": 42,
+  "data": {
+    "train_rows": 293,
+    "dev_rows": 83,
+    "challenge_test_rows": 39,
+    "challenge_test_mentions": {
+      "explicit_use": 10,
+      "explicit_negation": 10,
+      "future_plan": 10,
+      "other": 10,
+      "insufficient_evidence": 5
+    },
+    "parent_test_rows": 52
+  },
+  "metrics_challenge_test": {
+    "e2e_micro_f1": 0.5555555555555556,
+    "e2e_precision": 0.5555555555555556,
+    "e2e_recall": 0.5555555555555556,
+    "boundary_micro_f1": 0.9777777777777777,
+    "gold_span_context_accuracy": 0.5555555555555556,
+    "negplan_to_use_fp": {
+      "numerator": 4,
+      "denominator": 20,
+      "rate": 0.2
+    },
+    "explicit_use_recall": {
+      "numerator": 10,
+      "denominator": 10,
+      "rate": 1.0
+    }
+  },
+  "parent_test_reference": {
+    "e2e_micro_f1": 0.9259259259259259
+  },
+  "training": {
+    "epochs": 5,
+    "lr": 0.001,
+    "batch_size": 8,
+    "max_len": 160,
+    "train_wall_seconds": 41.217,
+    "per_epoch": [
+      {
+        "epoch": 1,
+        "train_loss": 1.795922,
+        "dev_loss": 1.248373,
+        "dev_e2e_f1": 0.361111
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.737905,
+        "dev_loss": 0.684353,
+        "dev_e2e_f1": 0.585635
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.218743,
+        "dev_loss": 0.604344,
+        "dev_e2e_f1": 0.710383
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.095658,
+        "dev_loss": 0.540807,
+        "dev_e2e_f1": 0.824176
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.068018,
+        "dev_loss": 0.664195,
+        "dev_e2e_f1": 0.762431
+      }
+    ],
+    "best_dev_e2e_f1": 0.824176,
+    "train_mentions": {
+      "n_span_mentions": 277,
+      "n_ctx_mentions": 277
+    }
+  },
+  "parameters": {
+    "trainable_params": 79880,
+    "frozen_params": 38476800,
+    "total_params": 38556680,
+    "lora_meta": {
+      "n_wrapped_linears": 6,
+      "lora_r": 8,
+      "lora_alpha": 16.0
+    }
+  },
+  "checkpoint": {
+    "adapter_path": "ml/lora_compare/artifacts/lora_ckpt\\adapter.pt",
+    "n_tensors": 16,
+    "path": "ml/lora_compare/artifacts/lora_ckpt\\adapter.pt",
+    "bytes": 325363
+  },
+  "readback_consistency": {
+    "n_records_in_memory": 45,
+    "n_records_reloaded": 45,
+    "identical": true
+  },
+  "inference_timing": {
+    "challenge_test_mean_ms": 17.474,
+    "device": "cpu",
+    "peak_vram_mb": "N/A (CPU 运行，无显存指标)"
+  },
+  "env": {
+    "python": "3.14.5",
+    "torch": "2.15.0+cpu",
+    "device": "cpu",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "argv": [
+    "--system",
+    "lora",
+    "--seed",
+    "42"
+  ]
+}

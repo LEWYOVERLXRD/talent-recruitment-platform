@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --experimental-vm-modules --test tests/ai-requests.test.js tests/interview-questions-state.test.js",
+    "test": "node --experimental-vm-modules --test tests/ai-requests.test.js tests/interview-questions-state.test.js tests/permissions.test.js tests/auth-validation.test.js tests/interview-questions-edge.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -19,6 +19,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.8",
+    "unplugin-auto-import": "^21.1.0",
+    "unplugin-vue-components": "^32.1.0",
     "vite": "^8.3.0"
   }
 }

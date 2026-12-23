@@ -2,6 +2,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import { canAccessRoles } from '@/utils/permissions'
 
 // 路由按模块组织：auth（登录/注册/找回密码/协议）、home（首页）
 // 后续新增模块（job/resume/application/...）时，在此处分块追加
@@ -214,7 +215,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // 保留目标地址；App 显示 403，阻止无权限的业务组件加载。
-  if (to.meta.roles && !to.meta.roles.includes(userStore.role)) {
+  if (!canAccessRoles(to.meta.roles, userStore.role)) {
     ElMessage.error('403：当前账号无权访问此页面')
   }
 

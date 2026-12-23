@@ -1,0 +1,56 @@
+{
+  "system": "A_dict_baseline",
+  "protocol": "ml/lora_compare/PROTOCOL_LORA.md v1.0.1",
+  "rules_modified": false,
+  "metrics_challenge_test": {
+    "e2e_micro_f1": 0.3333333333333333,
+    "e2e_precision": 0.3333333333333333,
+    "e2e_recall": 0.3333333333333333,
+    "boundary_micro_f1": 1.0,
+    "gold_span_context_accuracy": 0.3333333333333333,
+    "negplan_to_use_fp": {
+      "numerator": 15,
+      "denominator": 20,
+      "rate": 0.75
+    },
+    "explicit_use_recall": {
+      "numerator": 10,
+      "denominator": 10,
+      "rate": 1.0
+    }
+  },
+  "data": {
+    "challenge_test_rows": 39,
+    "challenge_test_mentions": {
+      "explicit_use": 10,
+      "explicit_negation": 10,
+      "future_plan": 10,
+      "other": 10,
+      "insufficient_evidence": 5
+    }
+  },
+  "parameters": {
+    "trainable_params": 0,
+    "frozen_params": 0,
+    "total_params": 0,
+    "lora_meta": null
+  },
+  "checkpoint": {
+    "path": null,
+    "bytes": 0
+  },
+  "training": {
+    "train_wall_seconds": 0.0
+  },
+  "inference_timing": {
+    "device": "cpu",
+    "peak_vram_mb": "N/A (CPU 运行，无显存指标)"
+  },
+  "env": {
+    "python": "3.14.5",
+    "torch": "2.15.0+cpu",
+    "device": "cpu",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "created_at": "2026-11-25T11:59:33"
+}

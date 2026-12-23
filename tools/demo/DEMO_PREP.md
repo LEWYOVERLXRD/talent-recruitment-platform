@@ -12,6 +12,8 @@
 | `tools/demo/mock_openai_server.py` | 支持**技能抽取**（自动截取简历原文切片）、**人岗匹配分析**与**结构化面试题生成**的三合一本地测试服务 |
 | `tools/demo/synthetic_resume.txt` | 合成简历材料（含合成联系方式与 Python/FastAPI/MySQL/Redis 技能经历） |
 
+> `launch_local_demo.ps1` / `stop_local_demo.ps1` 的持久化目录默认取仓库根目录下 `.local\thesis_demo_persistent`，也可通过 `-PersistDir` 参数或环境变量 `THESIS_DEMO_PERSIST_DIR` 覆盖；Python 解释器默认取已激活虚拟环境、`$env:THESIS_DEMO_PYTHON_EXE`、仓库内 `.venv`/`backend\.venv` 或 PATH 中的 `python`，也可通过 `-PythonExe` 指定。
+
 ---
 
 ## 二、数据库迁移与启动顺序

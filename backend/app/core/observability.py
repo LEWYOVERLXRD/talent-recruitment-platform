@@ -145,25 +145,100 @@ def render_metrics() -> str:
     return generate_latest(REGISTRY).decode("utf-8")
 
 
-def get_client_ip(request: Request) -> str:
-    """解析客户端 IP：优先 Nginx 写入的 X-Real-IP，再退到 X-Forwarded-For 首项。
+def _parse_ip_literal(value: str | None):
+    """解析单个 IP 字面量；非法内容返回 None（忽略 X-Forwarded-For 中的端口/垃圾内容）。"""
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        return ipaddress.ip_address(text)
+    except ValueError:
+        return None
 
-    仅采纳合法 IP 字面量，防止日志注入与限流键污染。
-    """
-    candidates: list[str] = []
-    real_ip = (request.headers.get("x-real-ip") or "").strip()
-    if real_ip:
-        candidates.append(real_ip)
-    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded:
-        candidates.append(forwarded.split(",")[0].strip())
-    if request.client and request.client.host:
-        candidates.append(request.client.host)
-    for candidate in candidates:
+
+def _trusted_proxy_networks() -> list:
+    """解析 TRUSTED_PROXY_IPS（逗号/换行分隔的 IP 或 CIDR）；非法条目静默忽略。"""
+    raw = getattr(settings, "TRUSTED_PROXY_IPS", "") or ""
+    if isinstance(raw, (list, tuple, set)):
+        parts = [str(item) for item in raw]
+    else:
+        parts = str(raw).replace("\n", ",").split(",")
+    networks = []
+    for part in parts:
+        item = part.strip()
+        if not item:
+            continue
         try:
-            return str(ipaddress.ip_address(candidate))
+            networks.append(ipaddress.ip_network(item, strict=False))
         except ValueError:
             continue
+    return networks
+
+
+# 默认可信直连对端：回环与 RFC1918 / IPv6 ULA / 链路本地网段（典型 Docker 内网 Nginx）。
+# 显式列举网段而非使用 ipaddress.is_private，避免把文档/测试保留网段误判为内网。
+_DEFAULT_TRUSTED_PROXY_NETWORKS = tuple(
+    ipaddress.ip_network(cidr)
+    for cidr in (
+        "127.0.0.0/8",
+        "::1/128",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "169.254.0.0/16",
+        "fc00::/7",
+        "fe80::/10",
+    )
+)
+
+
+def _is_trusted_proxy_peer(peer, networks: list) -> bool:
+    """判断直连对端是否可信：回环/私有网段，或显式列入 TRUSTED_PROXY_IPS。
+
+    仅当 TRUST_PROXY_HEADERS 未显式关闭时生效；直接暴露公网的后端收到的
+    对端地址是公网 IP，不会被默认信任，从而无法伪造转发头绕过限流。
+    """
+    if peer is None:
+        return False
+    if not bool(getattr(settings, "TRUST_PROXY_HEADERS", True)):
+        return False
+    if peer.is_loopback:
+        return True
+    for network in (*_DEFAULT_TRUSTED_PROXY_NETWORKS, *networks):
+        if peer.version == network.version and peer in network:
+            return True
+    return False
+
+
+def _forwarded_client_ip(request: Request):
+    """从可信代理写入的转发头中提取第一个合法客户端 IP；非法值忽略。"""
+    real_ip = _parse_ip_literal(request.headers.get("x-real-ip"))
+    if real_ip is not None:
+        return real_ip
+    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
+    if forwarded:
+        # 只取最左侧（原始客户端）一项，不扫描整条链，避免攻击者拼接多项注入。
+        return _parse_ip_literal(forwarded.split(",")[0])
+    return None
+
+
+def get_client_ip(request: Request) -> str:
+    """解析客户端 IP，防止直连后端时伪造转发头绕过限流。
+
+    规则：
+    - 只有当直连对端 ``request.client.host`` 属于回环/私有网段，或显式列入
+      ``TRUSTED_PROXY_IPS``（且 ``TRUST_PROXY_HEADERS`` 未关闭）时，才采信
+      反向代理写入的 ``X-Real-IP`` / ``X-Forwarded-For``（仅采纳合法 IP 字面量）；
+    - 否则忽略任何转发头，直接返回对端地址；
+    - 对端地址不可解析（如测试客户端占位符）时返回 ``"unknown"``。
+    """
+    peer = _parse_ip_literal(request.client.host if request.client else None)
+    if peer is not None and _is_trusted_proxy_peer(peer, _trusted_proxy_networks()):
+        forwarded_ip = _forwarded_client_ip(request)
+        if forwarded_ip is not None:
+            return str(forwarded_ip)
+    if peer is not None:
+        return str(peer)
     return "unknown"
 
 

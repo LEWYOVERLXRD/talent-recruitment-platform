@@ -1,10 +1,42 @@
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+
+// 模板中直接使用 <Search />、<Document /> 等图标名（沿用原先全局注册的写法）：
+// 由该解析器按需生成 `import { Search } from '@element-plus/icons-vue'`，
+// 仅打包实际用到的图标，避免全量注册 @element-plus/icons-vue 造成的体积膨胀。
+const ELEMENT_PLUS_ICON_NAMES = new Set(Object.keys(ElementPlusIconsVue))
+
+function ElementPlusIconResolver() {
+  return {
+    type: 'component',
+    resolve(name) {
+      if (!ELEMENT_PLUS_ICON_NAMES.has(name)) return
+      return { name, from: '@element-plus/icons-vue' }
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    AutoImport({
+      // 保持现有显式 import 风格，自动引入仅作兜底（Vue / Router / Pinia 及 Element Plus 编程式 API）
+      imports: ['vue', 'vue-router', 'pinia'],
+      resolvers: [ElementPlusResolver({ importStyle: 'css' })],
+      dts: false,
+    }),
+    Components({
+      // Element Plus 组件与 v-loading 指令按需引入（自动注入对应样式）
+      resolvers: [ElementPlusResolver({ importStyle: 'css' }), ElementPlusIconResolver()],
+      dts: false,
+    }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

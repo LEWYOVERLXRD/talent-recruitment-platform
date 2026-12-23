@@ -4,7 +4,7 @@
 
 ## 核心特性
 
-- **5 类角色与数据隔离**：企业主管、企业成员、猎头顾问、求职者、平台管理员；菜单、接口与数据范围按角色与所属机构/企业隔离。
+- **5 类业务角色与数据隔离**：代码中平台角色枚举 `UserRole` 为 4 类（平台管理员 `admin`、企业招聘方 `recruiter`、猎头 `headhunter`、求职者 `jobseeker`）；企业招聘方再按企业内角色 `CompanyRole` 分为企业主管（`manager`）与企业成员（`staff`），猎头在机构内按 `AgencyMember.role` 分为机构主管与普通成员。由此对应企业主管、企业成员、猎头顾问、求职者、平台管理员 5 类业务身份，菜单、接口与数据范围按角色与所属机构/企业隔离。
 - **一站式岗位工作台**：合作指派、投递记录、推荐推进与 F 风格 4 列招聘看板合体，猎头与企业主管在同一岗位上下文中完成全流程协作。
 - **大小模型协同**：本地 `hfl/rbt3 + LoRA` 技能抽取（附原文偏移证据）+ 本地 `BAAI/bge-small-zh-v1.5` 语义召回 + 云端 OpenAI 兼容 LLM 按需精排与面试题生成。
 - **人工可核对的 AI 闭环**：技能抽取结果必须经人工确认/拒绝/补充后生效；AI 仅给出辅助依据，不做自动录用决策。
@@ -98,7 +98,20 @@ flowchart LR
 | 调用时机 | 低频按需调用：深度人岗匹配分析、结构化定制面试题生成等 |
 | 数据边界 | 发送前移除常见邮箱、手机号、座机等联系方式，仅使用固定交付快照 |
 
-> **实验局限说明**：上述技能抽取 F1 来源于小样本合成挑战集，用于验证小模型 LoRA 结构迁移与工程可复现性，不代表在真实全量简历上的泛化性能；匹配分数仅用于辅助排序，不构成准确率指标或录用依据。
+> **实验局限说明**：上述技能抽取 F1 来源于小样本合成挑战集（`ml/lora_compare/artifacts/results.json`），用于验证小模型 LoRA 结构迁移与工程可复现性，不代表在真实全量简历上的泛化性能；匹配分数仅用于辅助排序，不构成准确率指标或录用依据。
+
+### 4. 可复现 GPU 基准实验实测（Phase 2/3）
+
+以下数字全部来自仓库内 `ml/benchmarks/` 可复现代码在 4 × NVIDIA H20-3e（CUDA）上以真实模型运行的 `smoke=false` 实测结果，原始 JSON/Markdown 位于 `ml/benchmarks/results/`，完整表格、95% Bootstrap 置信区间、Paired Bootstrap p-value、Pareto 前沿与一键复现命令见 [`ml/benchmarks/RESULTS.md`](ml/benchmarks/RESULTS.md)：
+
+| 实验 | 设置 | 关键实测结果（真实模型，非 smoke） |
+| --- | --- | --- |
+| Exp 1 技能抽取 | 3 基座 × `full`/`lora`（r=4/8/16, qv；r=8, qkvo_ffn）× 5 seeds（75 runs，`resume_skill_v2` test 68 文档/166 提及） | 最优 e2e micro F1：`macbert-base/full` **0.9579 ± 0.0091**；最优轻量 LoRA：`macbert-base/lora(r=8, qkvo_ffn)` **0.9427 ± 0.0197**（可训练参数 **1.30%**，neg+plan 误报率 **0.0200**）；`rbt3/lora(r=8, qkvo_ffn)` **0.8003 ± 0.0014**（参数 **0.89%**，GPU P50 3.01 ms） |
+| Exp 2 大小模型级联 | Exp1 最优 LoRA（macbert r8 qkvo_ffn, seed42）+ `Qwen/Qwen2.5-7B-Instruct` hf_local（0-shot & 3-shot；`batch_size=8` + left padding，另抽样 15 条测 `batch_size=1` 单请求延迟） | 0-shot：LLM-only **0.9683**，级联 `tau=0.90` **0.9956**（仅 45.6% 路由，平均延迟 **205.6 ms**，成本 **$0.2122/1k** vs 纯 LLM $0.4938/1k）；3-shot：LLM-only **0.9867**，级联 `tau=0.90` **0.9912**；批吞吐 **2.20 / 2.48 docs/s**，单请求 P50/P95 **1.16/2.88 s**（0-shot）、**1.11/2.32 s**（3-shot） |
+| Exp 3 混合召回 + FAISS | `recall_bench_v2`（val 16 / test 24 岗位 × 240 候选人），BGE-small-zh-v1.5 + 231 组网格搜索 + 五路消融；FAISS 1k–100k × 512 维压测 | Test NDCG@10：TF-IDF 0.7976、技能结构化 **0.9660**、BGE 单向量 0.5213、等权融合 0.9551、验证集寻优融合 **0.9660**（invariant 最优权重 (0.00, 1.00, 0.00)）；100k 向量：numpy P50 0.515 ms，FAISS FlatIP 7.15 ms，HNSW（M=32, efC=200, efS=256）1.15 ms 且 Top-10 Recall@10 0.4330 |
+| Exp 4 BGE 领域微调 | `BAAI/bge-small-zh-v1.5` LoRA（1080 组难负例三元组，与 Exp3 test 零重叠；3 epochs，可训练参数 0.27%） | 训练损失 2.156 → 1.523；单向量 NDCG@10 0.5213 → **0.5313**（Δ +0.0100, p=0.574，不显著）；三路融合 NDCG@10 0.9551 → 0.9554（Δ +0.0003, p=0.742，不显著）；轻量 adapter 259 KB |
+
+> 说明：Exp 1 旧挑战集表（0.5556 等）与 Exp 3/4 新扩容基准使用不同数据集与口径，不可横向混用；新基准的模型选型、词表与冻结数据说明见 `ml/benchmarks/README.md`。所有 `--smoke` 模式仅用于本地 CPU 流程测试，不代表真实模型效果。
 
 ## 业务工作流与权限亮点
 
@@ -106,7 +119,7 @@ flowchart LR
 - **机构人才库权限隔离与转派交接**：机构主管统管本机构任务与档案，普通成员仅能访问本人负责范围；支持同机构内转派负责人并保留历史建档人，避免人员变动造成数据断档。
 - **可逆状态管理**：支持投递状态回退、重开推荐、删除推荐/投递草稿等逆行操作，均受角色与状态机约束并记录审计事件。
 - **隐私脱敏与人工证据核对闭环**：技能抽取附带原文偏移高亮；AI 语义召回只使用脱敏摘要；云端 LLM 仅在低频精排与面试题生成时按需调用；技能与匹配结果均需人工确认。
-- **五类角色边界**：平台管理员负责平台级管理；企业主管与企业成员按企业内权限区分；猎头顾问在承接授权范围内操作；求职者维护求职名片、浏览职位并投递。
+- **五类业务角色边界**：平台管理员（`UserRole.admin`）负责平台级管理；企业招聘方（`UserRole.recruiter`）按企业内 `CompanyRole`（`manager`/`staff`）区分企业主管与企业成员；猎头顾问（`UserRole.headhunter`）在承接授权范围内操作，机构内再由 `AgencyMember.role` 区分主管与普通成员；求职者（`UserRole.jobseeker`）维护求职名片、浏览职位并投递。
 
 ## 生产级可观测性与防护
 
@@ -116,6 +129,7 @@ flowchart LR
 - **运维探活 `/healthz`**：探活 MySQL（`SELECT 1` + 耗时）与 Redis；MySQL 正常时返回 `200`（Redis 异常时 `status=degraded` 仍为 `200`，允许降级），MySQL 失败返回 `503`。前端 Nginx 已开放 `location = /healthz` 供外部直接探活；Docker Compose 后端健康检查使用该端点。
 - **Prometheus `/metrics`**：暴露 `http_requests_total`、`http_request_duration_seconds`、`llm_requests_total`、`llm_request_duration_seconds`、`rate_limit_hits_total`、`embed_cache_ops_total`（`llm.py` 每次模型尝试记录耗时与主备结果；`recall_service.py` 记录 L1/L2 缓存命中）；仅限容器内网 `backend:8000/metrics` 抓取，不经前端 Nginx 对公网暴露。
 - **Redis Lua 滑动窗口限流**：单条 Lua 脚本原子执行 `ZREMRANGEBYSCORE → ZCARD → ZADD → PEXPIRE`；按路径分桶（`login` 登录/找回密码 20 次/分、`ai` 匹配分析/面试题/语义召回/技能抽取写请求 15 次/分、`default` 其余接口 180 次/分，均按客户端 IP，`ai` 桶额外按归一化端点维度）；正常响应附带 `X-RateLimit-Limit / Remaining / Backend`，超限返回 `429` + `Retry-After` 与中文提示。
+- **可信代理客户端 IP 解析**：仅当直连对端为回环/私有网段（如 Docker 内网 Nginx）或显式列入 `TRUSTED_PROXY_IPS`（逗号分隔 IP/CIDR）时才采信 `X-Real-IP` / `X-Forwarded-For`，否则忽略转发头并使用直连对端地址，避免后端端口直连时伪造请求头绕过限流；`TRUST_PROXY_HEADERS=false` 可完全关闭转发头信任。
 - **无 Redis 优雅降级**：`REDIS_URL` 留空、未安装 `redis` 或 Redis 调用异常时，限流自动回退到线程安全进程内内存滑动窗口（`X-RateLimit-Backend: memory`），绝不会因 Redis 故障导致接口 `500`。
 - **BGE 两级向量缓存**：保留进程内 L1 LRU（`_EMBED_CACHE`），新增 Redis L2 共享缓存（key `embed:v1:{model}:{text_sha256}`，TTL 默认 `EMBED_CACHE_TTL_SECONDS=86400`）；L2 命中直接回填 L1、不再外发 `/embed` worker，Redis 异常静默降级不影响召回主链路。
 
@@ -204,10 +218,18 @@ npm run dev
 
 ### 可选：挂接宿主机 `model_worker/worker.py`
 
-如需启用本地技能抽取与 BGE 语义召回，可在宿主机仓库根目录启动 worker（本机需具备 `hfl/rbt3`、`BAAI/bge-small-zh-v1.5` 的本地 HF 缓存及训练资产）：
+如需启用本地技能抽取与 BGE 语义召回，可在宿主机仓库根目录启动 worker（本机需具备基座模型与 `BAAI/bge-small-zh-v1.5` 的本地 HF 缓存；LoRA 适配器默认读取仓库内 `ml/artifacts/lora_rbt3/adapter.pt`，无需外部训练目录）：
 
 ```bash
 python model_worker/worker.py --port 8766 --threads 4
+```
+
+`model_worker` 与可复现实验的权重关系：生产默认路径保持既有轻量兼容冻结权重 `hfl/rbt3 + LoRA(r=8, α=16)`（`ml/artifacts/lora_rbt3/adapter.pt`，317.8 KB），以兼容既有后端单测与离线部署；Phase 2/3 Exp1 扩容基准中综合最优的本地 LoRA 为 `hfl/chinese-macbert-base + LoRA(r=8, qkvo_ffn)`（e2e micro F1 0.9427，见 `ml/benchmarks/RESULTS.md`），如需切换可通过环境变量覆盖（适配器需为可加载的 PEFT 目录/文件，模型缓存需本地可用）：
+
+```dotenv
+MODEL_WORKER_BASE_MODEL=hfl/chinese-macbert-base
+MODEL_WORKER_ADAPTER_PATH=/path/to/exp1_runs/checkpoints/hfl_chinese_macbert_base_lora_r8_qkvo_ffn_seed42
+# 可选：MODEL_WORKER_EMBED_MODEL、MODEL_WORKER_ALLOW_ONLINE（默认离线 HF_HUB_OFFLINE=1）
 ```
 
 随后在根目录 `.env` 中配置并重启后端容器：
@@ -229,8 +251,9 @@ EMBED_WORKER_URL=http://host.docker.internal:8766
 
 ## 工程质量与测试覆盖
 
-- **后端自动化测试**：`pytest` **408 passed**（含新增 25 个可观测性/Redis 限流与向量缓存测试），覆盖权限边界、跨企业数据隔离、状态机回退、简历解析与技能抽取、混合召回融合与降级、LLM 主备兜底、面试题快照、`X-Request-ID`、`/healthz`、`/metrics`、滑动窗口限流与 BGE L2 缓存降级等。
-- **前端单元测试**：`node --test` **13 passed**，覆盖 AI 请求超时防护、异步竞态防护、面试题状态持久化等。
+- **后端自动化测试**：`pytest` **447 passed / 1 skipped**（1 skipped 为未安装 faiss 的可选向量索引用例；`0 failed`、`0 warnings`），覆盖权限边界、跨企业数据隔离、状态机回退、简历解析与技能抽取、混合召回融合与降级、LLM 主备兜底、面试题快照、`X-Request-ID`、`/healthz`、`/metrics`、滑动窗口限流、可信代理 IP 防伪造、BGE L2 缓存降级与可选向量索引适配层等。
+- **前端单元测试与构建**：`node --test` **23 passed**（原 13 + 新增权限矩阵/表单校验/并发竞态 10 条）；`npm run build` 成功，Element Plus 按需自动引入后 JS 合计 gzip 从 520.57 kB 降至 368.66 kB（-29.2%）。
+- **ML 基准与 worker 测试**：`pytest ml/ model_worker/tests` **180 passed / 3 skipped**（3 skipped 为本地无 torch/transformers 时的重型模型测试，CPU `--smoke` 全覆盖），覆盖 Exp1~Exp4 防泄露/确定性/指标/端到端 smoke、打包器安全、worker 可移植性与分段推理。
 - **数据库迁移**：Alembic 规范化迁移共 **2** 个版本（`0001_baseline_20_tables`、`0002_interview_question_sets`），新建 **21 张业务表**（含 `alembic_version` 共 22 张表）。
 - **持续集成**：GitHub Actions 执行后端全量 pytest、前端测试与构建、MySQL 8.0 迁移与启动校验。
 
@@ -259,7 +282,7 @@ npm test
 │   │   ├── core/                # 配置、数据库会话、安全工具
 │   │   └── static/              # Swagger UI 静态资源
 │   ├── scripts/                 # 演示数据与数据库校验脚本
-│   ├── tests/                   # pytest 测试套件（408 个用例）
+│   ├── tests/                   # pytest 测试套件（447 passed，含新增安全/代理/向量索引测试）
 │   ├── Dockerfile
 │   └── requirements*.txt
 ├── frontend/
@@ -269,11 +292,16 @@ npm test
 │   │   ├── layouts/             # 统一外壳与导航
 │   │   ├── router/ · stores/    # 路由守卫与状态管理
 │   │   └── style.css
-│   ├── tests/                   # node --test 单元测试（13 个用例）
+│   ├── tests/                   # node --test 单元测试（23 个用例）
 │   ├── Dockerfile / nginx.conf
 │   └── package.json
+├── ml/
+│   ├── data/ evaluation/ experiments/ lora_compare/   # 算法资产（词表/冻结数据/评测/训练/挑战集）
+│   ├── artifacts/lora_rbt3/     # 轻量 LoRA 适配器（317.8 KB，配 SHA256SUMS.txt）
+│   └── benchmarks/              # B 档四大可复现 GPU 实验（exp1~exp4 + 打包/多卡调度 + RESULTS.md + results/）
 ├── model_worker/
-│   └── worker.py                # 本地 rbt3+LoRA / BGE 推理服务（可选）
+│   └── worker.py                # 本地 rbt3+LoRA / BGE 推理服务（可选，支持环境变量切换模型/适配器）
+├── docs/adr/                    # 架构决策记录（ADR 001~005）
 ├── tools/
 │   ├── demo/                    # 离线演示与本地 OpenAI 兼容测试服务
 │   └── eval_hybrid_recall.py    # 混合语义召回离线消融评测

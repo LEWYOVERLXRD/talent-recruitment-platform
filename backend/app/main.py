@@ -1,6 +1,7 @@
 #python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 """FastAPI 应用入口"""
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -35,11 +36,35 @@ API_PREFIX = getattr(settings, "API_V1_STR", "/api/v1") or "/api/v1"
 # Swagger UI 静态资源改为本地提供，避免运行时依赖 cdn.jsdelivr.net（国内访问不稳定会导致 /docs 白屏）
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+
+def seed_admin() -> None:
+    """幂等创建初始管理员（账号密码取自 .env，已存在则跳过）"""
+    if SessionLocal is None:
+        return
+    db = SessionLocal()
+    try:
+        ensure_admin_user(db)
+    finally:
+        db.close()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """应用生命周期：启动时只读检查数据库迁移版本 + 初始化管理员；关闭时释放 Redis 连接池。"""
+    verify_db_ready()
+    seed_admin()
+    try:
+        yield
+    finally:
+        close_redis()
+
+
 app = FastAPI(
     title=getattr(settings, "PROJECT_NAME", "毕设后端"),
     description="毕设后端服务",
     version="0.1.0",
     openapi_url=f"{API_PREFIX}/openapi.json",
+    lifespan=lifespan,
     # 禁用默认 Swagger/ReDoc（其 JS/CSS 依赖 CDN，国内易白屏），改用下方本地资源版本
     docs_url=None,
     redoc_url=None,
@@ -122,30 +147,6 @@ def healthz():
 def metrics():
     """Prometheus 指标导出（仅容器内网抓取，不经前端 Nginx 暴露）。"""
     return Response(content=render_metrics(), media_type=METRICS_CONTENT_TYPE)
-
-
-@app.on_event("startup")
-async def startup() -> None:
-    """应用启动时执行：只读检查数据库迁移版本 + 初始化管理员账号"""
-    verify_db_ready()
-    seed_admin()
-
-
-def seed_admin() -> None:
-    """幂等创建初始管理员（账号密码取自 .env，已存在则跳过）"""
-    if SessionLocal is None:
-        return
-    db = SessionLocal()
-    try:
-        ensure_admin_user(db)
-    finally:
-        db.close()
-
-
-@app.on_event("shutdown")
-async def shutdown() -> None:
-    """应用关闭时执行：释放 Redis 连接池"""
-    close_redis()
 
 
 # 注册 v1 路由

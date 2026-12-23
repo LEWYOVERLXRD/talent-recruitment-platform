@@ -223,19 +223,19 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
+import {
+  SECURITY_QUESTIONS as securityQuestions,
+  hasDuplicateQuestion,
+  validateConfirmPassword,
+  validatePhone,
+  validateCompanyName,
+} from '@/utils/authValidation'
 
 const router = useRouter()
 const userStore = useUserStore()
 
 // 纯展示：品牌侧板版权年份
 const currentYear = new Date().getFullYear()
-
-// 与后端 SECURITY_QUESTIONS 保持一致的题目文案
-const securityQuestions = [
-  { code: 'primary_school', text: '你就读的第一所小学叫什么名字？' },
-  { code: 'mother_name', text: '你母亲的姓名是什么？' },
-  { code: 'birth_city', text: '你出生的城市是哪个？' },
-]
 
 const formRef = ref(null)
 const loading = ref(false)
@@ -264,9 +264,7 @@ const form = reactive({
 
 // 该题目是否已被其他行占用（保证 3 道题不重复）
 function isQuestionUsed(code, currentIndex) {
-  return form.security_answers.some(
-    (item, index) => index !== currentIndex && item.question_code === code,
-  )
+  return hasDuplicateQuestion(form.security_answers, code, currentIndex)
 }
 
 // 切换身份时清掉无关字段，避免残留脏数据
@@ -279,11 +277,9 @@ function handleRoleChange(value) {
 
 // 确认密码校验
 const validateConfirm = (rule, value, callback) => {
-  if (value !== form.password) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
+  const msg = validateConfirmPassword(form.password, value)
+  if (msg) callback(new Error(msg))
+  else callback()
 }
 
 const rules = {
@@ -308,9 +304,9 @@ const rules = {
     { max: 20, message: '长度不超过 20 个字符', trigger: 'blur' },
     {
       validator: (_rule, value, callback) => {
-        const text = String(value || '').trim()
-        if (!text || /^1[3-9]\d{9}$/.test(text)) callback()
-        else callback(new Error('请输入 11 位手机号'))
+        const msg = validatePhone(value)
+        if (!msg) callback()
+        else callback(new Error(msg))
       },
       trigger: 'blur',
     },
@@ -318,7 +314,12 @@ const rules = {
   role: [{ required: true, message: '请选择身份', trigger: 'change' }],
   company_name: [
     { validator: (_rule, value, callback) => {
-      if (form.role === 'recruiter' && form.company_join_mode === 'create' && !value?.trim()) callback(new Error('请输入所属企业名称'))
+      const msg = validateCompanyName({
+        role: form.role,
+        company_join_mode: form.company_join_mode,
+        company_name: value,
+      })
+      if (msg) callback(new Error(msg))
       else callback()
     }, trigger: 'blur' },
     { max: 100, message: '长度不超过 100 个字符', trigger: 'blur' },

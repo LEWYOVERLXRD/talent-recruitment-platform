@@ -1,0 +1,115 @@
+{
+  "system": "FULL_finetune",
+  "protocol": "ml/lora_compare/PROTOCOL_LORA.md v1.0.1",
+  "seed": 42,
+  "data": {
+    "train_rows": 293,
+    "dev_rows": 83,
+    "challenge_test_rows": 39,
+    "challenge_test_mentions": {
+      "explicit_use": 10,
+      "explicit_negation": 10,
+      "future_plan": 10,
+      "other": 10,
+      "insufficient_evidence": 5
+    },
+    "parent_test_rows": 52
+  },
+  "metrics_challenge_test": {
+    "e2e_micro_f1": 0.5111111111111111,
+    "e2e_precision": 0.5111111111111111,
+    "e2e_recall": 0.5111111111111111,
+    "boundary_micro_f1": 0.9777777777777777,
+    "gold_span_context_accuracy": 0.5111111111111111,
+    "negplan_to_use_fp": {
+      "numerator": 3,
+      "denominator": 20,
+      "rate": 0.15
+    },
+    "explicit_use_recall": {
+      "numerator": 10,
+      "denominator": 10,
+      "rate": 1.0
+    }
+  },
+  "parent_test_reference": {
+    "e2e_micro_f1": 0.9719626168224299
+  },
+  "training": {
+    "epochs": 5,
+    "lr": 3e-05,
+    "batch_size": 8,
+    "max_len": 160,
+    "train_wall_seconds": 72.851,
+    "per_epoch": [
+      {
+        "epoch": 1,
+        "train_loss": 1.826211,
+        "dev_loss": 1.331552,
+        "dev_e2e_f1": 0.283465
+      },
+      {
+        "epoch": 2,
+        "train_loss": 0.807213,
+        "dev_loss": 0.827062,
+        "dev_e2e_f1": 0.598726
+      },
+      {
+        "epoch": 3,
+        "train_loss": 0.267507,
+        "dev_loss": 0.573497,
+        "dev_e2e_f1": 0.716763
+      },
+      {
+        "epoch": 4,
+        "train_loss": 0.121263,
+        "dev_loss": 0.512741,
+        "dev_e2e_f1": 0.797753
+      },
+      {
+        "epoch": 5,
+        "train_loss": 0.065681,
+        "dev_loss": 0.514385,
+        "dev_e2e_f1": 0.764045
+      }
+    ],
+    "best_dev_e2e_f1": 0.797753,
+    "train_mentions": {
+      "n_span_mentions": 277,
+      "n_ctx_mentions": 277
+    }
+  },
+  "parameters": {
+    "trainable_params": 38482952,
+    "frozen_params": 0,
+    "total_params": 38482952,
+    "lora_meta": null
+  },
+  "checkpoint": {
+    "ckpt_path": "ml/lora_compare/artifacts/full_ckpt\\model.pt",
+    "path": "ml/lora_compare/artifacts/full_ckpt\\model.pt",
+    "bytes": 153952176
+  },
+  "readback_consistency": {
+    "n_records_in_memory": 45,
+    "n_records_reloaded": 45,
+    "identical": true
+  },
+  "inference_timing": {
+    "challenge_test_mean_ms": 15.995,
+    "device": "cpu",
+    "peak_vram_mb": "N/A (CPU 运行，无显存指标)"
+  },
+  "env": {
+    "python": "3.14.5",
+    "torch": "2.15.0+cpu",
+    "device": "cpu",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "argv": [
+    "--system",
+    "full",
+    "--seed",
+    "42"
+  ]
+}

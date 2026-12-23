@@ -1,7 +1,7 @@
 ﻿param(
     [switch]$NoBrowser,
-    [string]$PersistDir = (Join-Path $env:USERPROFILE "Desktop\workspace\.local\thesis_demo_persistent"),
-    [string]$PythonExe = (Join-Path $env:USERPROFILE "Desktop\workspace\.local\thesis-py311-venv\Scripts\python.exe"),
+    [string]$PersistDir = "",
+    [string]$PythonExe = "",
     [string]$MysqldExe = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe",
     [string]$EnvFile = "",
     [int]$MySqlPort = 33068,
@@ -18,6 +18,32 @@ $demoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = (Resolve-Path (Join-Path $demoDir "..\..")).Path
 $backendDir = Join-Path $repoRoot "backend"
 $frontendDir = Join-Path $repoRoot "frontend"
+if (-not $PersistDir) {
+    $PersistDir = if ($env:THESIS_DEMO_PERSIST_DIR) {
+        $env:THESIS_DEMO_PERSIST_DIR
+    } else {
+        Join-Path $repoRoot ".local\thesis_demo_persistent"
+    }
+}
+if (-not $PythonExe) {
+    if ($env:THESIS_DEMO_PYTHON_EXE) {
+        $PythonExe = $env:THESIS_DEMO_PYTHON_EXE
+    } else {
+        $candidates = @()
+        if ($env:VIRTUAL_ENV) { $candidates += (Join-Path $env:VIRTUAL_ENV "Scripts\python.exe") }
+        $candidates += @(
+            (Join-Path $repoRoot ".venv\Scripts\python.exe"),
+            (Join-Path $backendDir ".venv\Scripts\python.exe")
+        )
+        foreach ($cand in $candidates) {
+            if (Test-Path -LiteralPath $cand) { $PythonExe = $cand; break }
+        }
+        if (-not $PythonExe) {
+            $cmd = Get-Command python -ErrorAction SilentlyContinue
+            if ($cmd) { $PythonExe = $cmd.Source }
+        }
+    }
+}
 if (-not $EnvFile) {
     $EnvFile = Join-Path $backendDir ".env"
 }

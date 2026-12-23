@@ -2,51 +2,14 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { login as apiLogin, register as apiRegister, getCurrentUser as apiGetMe } from '@/api/auth'
+import {
+  deriveUserPermissions,
+  getRoleLabel,
+  getCompanyRoleLabel,
+  getMenusByRole,
+} from '@/utils/permissions'
 
 const TOKEN_KEY = 'recruitment_token'
-
-// 平台角色中文映射
-const ROLE_LABELS = {
-  admin: '平台管理员',
-  recruiter: '企业招聘方',
-  headhunter: '猎头',
-  jobseeker: '求职者',
-}
-
-// 企业内角色中文映射
-const COMPANY_ROLE_LABELS = {
-  manager: '企业主管',
-  staff: '普通员工',
-}
-
-// 角色菜单：按平台角色 + 企业内角色决定侧边栏可见项
-const MENUS_BY_ROLE = {
-  admin: [
-    { key: 'dashboard', label: '工作台' },
-    { key: 'jobs', label: '招聘需求', done: true },
-    { key: 'agencies', label: '机构管理', done: true },
-    { key: 'candidates', label: '人才库', done: true },
-    { key: 'recommendations', label: '推荐记录', done: true },
-    { key: 'companies', label: '企业管理', done: true },
-    { key: 'users', label: '用户管理', done: true },
-  ],
-  recruiter: [
-    { key: 'dashboard', label: '工作台' },
-    { key: 'jobs', label: '招聘需求', done: true },
-    { key: 'company', label: '企业成员', done: true },
-  ],
-  headhunter: [
-    { key: 'dashboard', label: '工作台' },
-    { key: 'jobs', label: '招聘需求', done: true },
-    { key: 'candidates', label: '人才库', done: true },
-    { key: 'agency', label: '我的机构', done: true },
-  ],
-  jobseeker: [
-    { key: 'jobs', label: '找职位', done: true },
-    { key: 'applications', label: '我的投递', done: true },
-    { key: 'resume', label: '我的简历', done: true },
-  ],
-}
 
 export const useUserStore = defineStore('user', () => {
   // token：初始值从 localStorage 读取（刷新页面不丢失）
@@ -63,38 +26,33 @@ export const useUserStore = defineStore('user', () => {
   // 平台角色
   const role = computed(() => user.value?.role || '')
 
+  // 权限标记（平台角色 + 企业内角色派生，规则见 utils/permissions.js）
+  const permissions = computed(() => deriveUserPermissions(user.value))
+
   // 平台角色中文
-  const roleLabel = computed(() => ROLE_LABELS[role.value] || role.value)
+  const roleLabel = computed(() => getRoleLabel(role.value))
 
   // 企业内角色中文（非招聘方为空）
-  const companyRoleLabel = computed(
-    () => COMPANY_ROLE_LABELS[user.value?.company_role] || '',
-  )
+  const companyRoleLabel = computed(() => getCompanyRoleLabel(user.value?.company_role))
 
   // 是否平台管理员
-  const isAdmin = computed(() => role.value === 'admin')
+  const isAdmin = computed(() => permissions.value.isAdmin)
 
   // 是否企业主管（仅本企业 staff 的管理权限）
-  const isManager = computed(
-    () => role.value === 'recruiter' && user.value?.company_role === 'manager',
-  )
+  const isManager = computed(() => permissions.value.isManager)
 
   // 是否客户企业主管（B 批：确认需求、暂停/恢复/关闭、定向邀请、撤权、确认完成）
-  const isClientManager = computed(
-    () => role.value === 'recruiter' && user.value?.company_role === 'manager',
-  )
+  const isClientManager = computed(() => permissions.value.isClientManager)
 
   // 是否企业普通员工
-  const isRecruiterStaff = computed(
-    () => role.value === 'recruiter' && user.value?.company_role === 'staff',
-  )
+  const isRecruiterStaff = computed(() => permissions.value.isRecruiterStaff)
 
   // 是否猎头（含机构主管/顾问/独立猎头）
-  const isHeadhunter = computed(() => role.value === 'headhunter')
-  const isJobseeker = computed(() => role.value === 'jobseeker')
+  const isHeadhunter = computed(() => permissions.value.isHeadhunter)
+  const isJobseeker = computed(() => permissions.value.isJobseeker)
 
   // 当前角色可见的菜单
-  const menus = computed(() => MENUS_BY_ROLE[role.value] || [])
+  const menus = computed(() => getMenusByRole(role.value))
 
   // 保存 token（同时写入 localStorage）
   function setToken(newToken) {

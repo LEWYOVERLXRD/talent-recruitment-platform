@@ -1,5 +1,5 @@
 """安全工具：密码哈希 + JWT token 生成与验证"""
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from jose import jwt, JWTError
@@ -35,10 +35,11 @@ def create_access_token(subject: str, expires_minutes: Optional[int] = None) -> 
 
     subject 通常放用户 id（字符串形式）。
     """
-    expire = datetime.utcnow() + timedelta(
+    expire = datetime.now(timezone.utc) + timedelta(
         minutes=expires_minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
-    payload = {"sub": subject, "exp": expire}
+    # JWT 规范要求 exp 为 NumericDate（UTC 秒级时间戳），避免 naive/aware datetime 混用。
+    payload = {"sub": subject, "exp": int(expire.timestamp())}
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 

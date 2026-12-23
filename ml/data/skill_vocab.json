@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "Python",
+      "aliases": []
+    },
+    {
+      "name": "Java",
+      "aliases": []
+    },
+    {
+      "name": "JavaScript",
+      "aliases": [
+        "JS"
+      ]
+    },
+    {
+      "name": "TypeScript",
+      "aliases": [
+        "TS"
+      ]
+    },
+    {
+      "name": "Go",
+      "aliases": [
+        "Golang"
+      ]
+    },
+    {
+      "name": "Rust",
+      "aliases": []
+    },
+    {
+      "name": "C++",
+      "aliases": []
+    },
+    {
+      "name": "C#",
+      "aliases": []
+    },
+    {
+      "name": "SQL",
+      "aliases": []
+    },
+    {
+      "name": "MySQL",
+      "aliases": []
+    },
+    {
+      "name": "PostgreSQL",
+      "aliases": [
+        "Postgres"
+      ]
+    },
+    {
+      "name": "Redis",
+      "aliases": []
+    },
+    {
+      "name": "MongoDB",
+      "aliases": []
+    },
+    {
+      "name": "Kafka",
+      "aliases": []
+    },
+    {
+      "name": "RabbitMQ",
+      "aliases": []
+    },
+    {
+      "name": "Elasticsearch",
+      "aliases": [
+        "ES"
+      ]
+    },
+    {
+      "name": "Spark",
+      "aliases": []
+    },
+    {
+      "name": "Flink",
+      "aliases": []
+    },
+    {
+      "name": "Hadoop",
+      "aliases": []
+    },
+    {
+      "name": "Hive",
+      "aliases": []
+    },
+    {
+      "name": "Docker",
+      "aliases": []
+    },
+    {
+      "name": "Kubernetes",
+      "aliases": [
+        "k8s",
+        "K8s"
+      ]
+    },
+    {
+      "name": "Jenkins",
+      "aliases": []
+    },
+    {
+      "name": "Git",
+      "aliases": []
+    },
+    {
+      "name": "Linux",
+      "aliases": []
+    },
+    {
+      "name": "Nginx",
+      "aliases": []
+    },
+    {
+      "name": "Ansible",
+      "aliases": []
+    },
+    {
+      "name": "Terraform",
+      "aliases": []
+    },
+    {
+      "name": "Selenium",
+      "aliases": []
+    },
+    {
+      "name": "pytest",
+      "aliases": []
+    },
+    {
+      "name": "PyTorch",
+      "aliases": []
+    },
+    {
+      "name": "TensorFlow",
+      "aliases": [
+        "TF"
+      ]
+    },
+    {
+      "name": "scikit-learn",
+      "aliases": [
+        "sklearn"
+      ]
+    },
+    {
+      "name": "Pandas",
+      "aliases": []
+    },
+    {
+      "name": "Vue",
+      "aliases": [
+        "Vue.js"
+      ]
+    },
+    {
+      "name": "React",
+      "aliases": []
+    },
+    {
+      "name": "HTML",
+      "aliases": []
+    },
+    {
+      "name": "CSS",
+      "aliases": []
+    },
+    {
+      "name": "Bash",
+      "aliases": [
+        "Shell"
+      ]
+    },
+    {
+      "name": "机器学习",
+      "aliases": []
+    },
+    {
+      "name": "深度学习",
+      "aliases": []
+    },
+    {
+      "name": "自然语言处理",
+      "aliases": [
+        "NLP"
+      ]
+    },
+    {
+      "name": "数据可视化",
+      "aliases": []
+    }
+  ]
+}

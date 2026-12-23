@@ -77,6 +77,13 @@ class Settings(BaseSettings):
     RATE_LIMIT_AI_PER_MIN: int = 15
     RATE_LIMIT_DEFAULT_PER_MIN: int = 180
 
+    # 反向代理客户端 IP 解析（防直连端口伪造 X-Real-IP / X-Forwarded-For 绕过限流）
+    # - TRUST_PROXY_HEADERS=false 时完全忽略转发头，始终使用直连对端地址；
+    # - 默认仅当直连对端为回环/私有网段（如 Docker 内网 Nginx）或显式列入
+    #   TRUSTED_PROXY_IPS（逗号分隔的 IP / CIDR）时才采信转发头。
+    TRUST_PROXY_HEADERS: bool = True
+    TRUSTED_PROXY_IPS: str = ""
+
     # BGE 向量 L2 Redis 缓存 TTL（秒）与结构化 JSON 访问日志开关
     EMBED_CACHE_TTL_SECONDS: int = 86400
     STRUCTURED_LOG_ENABLED: bool = True

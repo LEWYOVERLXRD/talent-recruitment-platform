@@ -31,6 +31,8 @@ private_uploads/
 *.onnx
 *.safetensors
 *.bin
+# 例外：仅放行超轻量的 LoRA 适配器权重（约 318 KB，< 5 MB；其余 *.pt 权重一律不入库）
+!ml/artifacts/**/adapter.pt
 
 # ---------- 前端构建产物与依赖 ----------
 node_modules/

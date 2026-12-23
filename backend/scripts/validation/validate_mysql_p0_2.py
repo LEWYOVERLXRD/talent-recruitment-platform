@@ -303,7 +303,13 @@ def seed_synthetic_brownfield(host: str, port: int, user: str, password: str, db
         eng.dispose()
 
 
-def run_validation(mode: str, output_path: Path) -> None:
+def run_validation(
+    mode: str,
+    output_path: Path,
+    workspace_dir: Optional[Path] = None,
+    p0_2_dir: Optional[Path] = None,
+    local_dir: Optional[Path] = None,
+) -> None:
     host = ""
     port = 0
     user = ""
@@ -343,12 +349,21 @@ def run_validation(mode: str, output_path: Path) -> None:
 
     try:
         if mode == "local-backup":
-            workspace = Path(r"C:\Users\21649\Desktop\workspace")
-            p0_2_dir = workspace / "thesis_p0_2_20261108"
+            # 路径均可通过 CLI 参数或环境变量覆盖，默认使用当前工作目录 / 仓库外数据目录。
+            workspace = Path(workspace_dir or os.environ.get("VALIDATE_WORKSPACE_DIR") or ".").resolve()
+            p0_2_dir = (
+                Path(p0_2_dir).resolve()
+                if p0_2_dir
+                else workspace / os.environ.get("VALIDATE_P0_2_DIR_NAME", "thesis_p0_2_20261108")
+            )
             dump_file = p0_2_dir / "backup" / "graduation_project_prod_dump.sql"
             mysqld_path = Path(r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqld.exe")
             mysql_cli = Path(r"C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe")
-            local_dir = workspace / ".local" / f"mysql_p0_2_remedy_{time.time_ns()}"
+            local_dir = (
+                Path(local_dir).resolve()
+                if local_dir
+                else workspace / ".local" / f"mysql_p0_2_remedy_{time.time_ns()}"
+            )
             host = "127.0.0.1"
             user = "root"
             proc, port, password, acl_info = start_isolated_mysqld(local_dir, mysqld_path, db_names)
@@ -863,8 +878,32 @@ def main() -> None:
         default=DEFAULT_OUTPUT,
         help="验证结果 JSON 输出路径",
     )
+    parser.add_argument(
+        "--workspace-dir",
+        type=Path,
+        default=None,
+        help="local-backup 模式的工作目录（默认取环境变量 VALIDATE_WORKSPACE_DIR，否则当前目录）",
+    )
+    parser.add_argument(
+        "--p0-2-dir",
+        type=Path,
+        default=None,
+        help="local-backup 模式的历史备份/审计目录（默认 <workspace-dir>/thesis_p0_2_20261108）",
+    )
+    parser.add_argument(
+        "--local-dir",
+        type=Path,
+        default=None,
+        help="local-backup 模式临时 MySQL 数据目录（默认 <workspace-dir>/.local/mysql_p0_2_remedy_<ns>）",
+    )
     args = parser.parse_args()
-    run_validation(args.mode, args.output)
+    run_validation(
+        args.mode,
+        args.output,
+        workspace_dir=args.workspace_dir,
+        p0_2_dir=args.p0_2_dir,
+        local_dir=args.local_dir,
+    )
 
 
 if __name__ == "__main__":

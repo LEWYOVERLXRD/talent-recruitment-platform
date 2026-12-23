@@ -1,6 +1,6 @@
 ﻿param(
     [switch]$Silent,
-    [string]$PersistDir = (Join-Path $env:USERPROFILE "Desktop\workspace\.local\thesis_demo_persistent"),
+    [string]$PersistDir = "",
     [string]$MysqladminExe = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqladmin.exe",
     [string]$EnvFile = ""
 )
@@ -11,6 +11,13 @@ $demoDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $demoDir "demo_process_utils.ps1")
 
 $repoRoot = (Resolve-Path (Join-Path $demoDir "..\..")).Path
+if (-not $PersistDir) {
+    $PersistDir = if ($env:THESIS_DEMO_PERSIST_DIR) {
+        $env:THESIS_DEMO_PERSIST_DIR
+    } else {
+        Join-Path $repoRoot ".local\thesis_demo_persistent"
+    }
+}
 if (-not $EnvFile) {
     $EnvFile = Join-Path $repoRoot "backend\.env"
 }

@@ -4,14 +4,14 @@
 
 ## 安装独立解释器和环境
 
-在 PowerShell 中执行。目录均位于 workspace，所有 Python 命令使用完整解释器路径。
+在 PowerShell 中执行。目录可自行选择，以下示例在仓库根目录下创建 `.local/` 存放独立解释器与虚拟环境，所有 Python 命令使用完整解释器路径。
 
 ```powershell
-$workspace = Join-Path $env:USERPROFILE 'Desktop\workspace'
-$uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
-$install = Join-Path $workspace '.local\thesis-py311'
-$venv = Join-Path $workspace '.local\thesis-py311-venv'
-$env:UV_CACHE_DIR = Join-Path $workspace '.local\uv-cache-p0-1'
+$repoRoot = (Resolve-Path (Join-Path (Get-Location) '..')).Path  # 当前位于 backend 目录
+$uv = Join-Path $env:USERPROFILE '.local\bin\uv.exe'  # 按本机 uv 安装位置调整
+$install = Join-Path $repoRoot '.local\thesis-py311'
+$venv = Join-Path $repoRoot '.local\thesis-py311-venv'
+$env:UV_CACHE_DIR = Join-Path $repoRoot '.local\uv-cache-p0-1'
 
 & $uv python install 3.11.16 --install-dir $install --no-bin --no-registry
 & $uv venv --python (Join-Path $install 'cpython-3.11.16-windows-x86_64-none\python.exe') --no-python-downloads $venv
@@ -50,8 +50,8 @@ if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example
 ## 验证
 
 ```powershell
-$tmp = Join-Path $workspace 'thesis-p0-1-pytest'
-& $python -m pytest tests -q --basetemp $tmp -o "cache_dir=$workspace/.local/thesis-pytest-cache"
+$tmp = Join-Path $repoRoot '.local\pytest-tmp'
+& $python -m pytest tests -q --basetemp $tmp -o "cache_dir=$repoRoot/.local/thesis-pytest-cache"
 ```
 
 全量回归包含实际 OCR 测试，会在临时目录生成没有文本层的合成扫描 PDF，调用项目的 RapidOCR 实现识别中英文，并阻止该用例访问网络。
@@ -114,4 +114,4 @@ npm run dev
 
 1. **后端回归（`backend-tests`）**：Ubuntu + Python 3.11，通过 `pip install --require-hashes -r backend/requirements-py311.lock.txt` 安装依赖后运行全量 `pytest tests -q --tb=short`（AI 调用使用 `conftest.py` 离线替身）。
 2. **前端检查（`frontend-check`）**：Ubuntu + Node.js 24，在 `frontend` 依次执行 `npm ci`、`npm test` 与 `npm run build`。
-3. **MySQL 迁移验证（`mysql-migration`）**：Ubuntu + `mysql:8.0.46` 服务容器，通过环境变量传入连接信息，执行 `python backend/scripts/validation/validate_mysql_p0_2.py --mode ci-container`（保留 `--mode local-backup` 供 Windows 本地备份恢复验收）。
+3. **MySQL 迁移验证（`mysql-migration`）**：Ubuntu + `mysql:8.0.46` 服务容器，通过环境变量传入连接信息，执行 `python backend/scripts/validation/validate_mysql_p0_2.py --mode ci-container`（保留 `--mode local-backup` 供 Windows 本地备份恢复验收，可通过 `--workspace-dir` / `--p0-2-dir` / `--local-dir` 或环境变量 `VALIDATE_WORKSPACE_DIR` 指定数据目录，默认相对当前目录）。

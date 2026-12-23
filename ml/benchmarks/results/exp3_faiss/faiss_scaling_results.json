@@ -1,0 +1,259 @@
+{
+  "config": {
+    "dim": 512,
+    "faiss_available": true,
+    "faiss_version": "1.16.1",
+    "hnsw_ef_construction": 200,
+    "hnsw_ef_search": 256,
+    "hnsw_m": 32,
+    "queries": 100,
+    "seed": 20261118,
+    "sizes": [
+      1000,
+      10000,
+      50000,
+      100000
+    ],
+    "top_k": 10
+  },
+  "experiment": "exp3_faiss_scaling",
+  "results": [
+    {
+      "backends": {
+        "faiss_flat_ip": {
+          "backend": "faiss_flat_ip",
+          "build_time_s": 0.0013111038133502007,
+          "latency": {
+            "mean_ms": 0.06904665380716324,
+            "n": 100,
+            "p50_ms": 0.06498489528894424,
+            "p95_ms": 0.08547119796276093,
+            "p99_ms": 0.09688485413789798
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 1.953125,
+          "n_queries": 100,
+          "qps": 14179.485512186066,
+          "top10_agreement_vs_numpy": 1.0,
+          "top10_recall_vs_exact": 1.0
+        },
+        "faiss_hnsw": {
+          "backend": "faiss_hnsw",
+          "build_time_s": 0.25428387615829706,
+          "latency": {
+            "mean_ms": 0.15358878299593925,
+            "n": 100,
+            "p50_ms": 0.15237554907798767,
+            "p95_ms": 0.17479881644248962,
+            "p99_ms": 0.1844268757849937
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 2.2705078125,
+          "n_queries": 100,
+          "qps": 6445.015802488759,
+          "top10_agreement_vs_flat_ip": 1.0,
+          "top10_recall_vs_exact": 1.0
+        },
+        "numpy_linear": {
+          "backend": "numpy_linear",
+          "build_time_s": 3.6992132663726807e-06,
+          "latency": {
+            "mean_ms": 0.029162485152482986,
+            "n": 100,
+            "p50_ms": 0.027115922421216965,
+            "p95_ms": 0.03842469304800032,
+            "p99_ms": 0.04943030886352075
+          },
+          "memory_is_estimate": false,
+          "memory_mb": 1.953125,
+          "n_queries": 100,
+          "qps": 33448.81735918836,
+          "top10_recall_vs_exact": 1.0
+        }
+      },
+      "dim": 512,
+      "exact_reference": "numpy_linear",
+      "n_queries": 100,
+      "n_vectors": 1000,
+      "skipped_backends": []
+    },
+    {
+      "backends": {
+        "faiss_flat_ip": {
+          "backend": "faiss_flat_ip",
+          "build_time_s": 0.004280341789126396,
+          "latency": {
+            "mean_ms": 0.6697849649935961,
+            "n": 100,
+            "p50_ms": 0.6580422632396221,
+            "p95_ms": 0.6735916249454021,
+            "p99_ms": 0.9954864624887735
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 19.53125,
+          "n_queries": 100,
+          "qps": 1487.3398867285955,
+          "top10_agreement_vs_numpy": 1.0,
+          "top10_recall_vs_exact": 1.0
+        },
+        "faiss_hnsw": {
+          "backend": "faiss_hnsw",
+          "build_time_s": 1.287800190038979,
+          "latency": {
+            "mean_ms": 0.9792923368513584,
+            "n": 100,
+            "p50_ms": 0.9271665476262569,
+            "p95_ms": 1.0520210023969412,
+            "p99_ms": 1.3803452998399872
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 22.705078125,
+          "n_queries": 100,
+          "qps": 1012.859478829057,
+          "top10_agreement_vs_flat_ip": 0.9650000000000002,
+          "top10_recall_vs_exact": 0.9650000000000002
+        },
+        "numpy_linear": {
+          "backend": "numpy_linear",
+          "build_time_s": 6.212852895259857e-06,
+          "latency": {
+            "mean_ms": 0.058347322046756744,
+            "n": 100,
+            "p50_ms": 0.057134777307510376,
+            "p95_ms": 0.06987964734435081,
+            "p99_ms": 0.07187693379819393
+          },
+          "memory_is_estimate": false,
+          "memory_mb": 19.53125,
+          "n_queries": 100,
+          "qps": 16909.530433528227,
+          "top10_recall_vs_exact": 1.0
+        }
+      },
+      "dim": 512,
+      "exact_reference": "numpy_linear",
+      "n_queries": 100,
+      "n_vectors": 10000,
+      "skipped_backends": []
+    },
+    {
+      "backends": {
+        "faiss_flat_ip": {
+          "backend": "faiss_flat_ip",
+          "build_time_s": 0.021944493986666203,
+          "latency": {
+            "mean_ms": 3.653951548039913,
+            "n": 100,
+            "p50_ms": 3.6051501519978046,
+            "p95_ms": 3.6295925732702017,
+            "p99_ms": 5.509811779484164
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 97.65625,
+          "n_queries": 100,
+          "qps": 273.4971407442388,
+          "top10_agreement_vs_numpy": 1.0,
+          "top10_recall_vs_exact": 1.0
+        },
+        "faiss_hnsw": {
+          "backend": "faiss_hnsw",
+          "build_time_s": 1.959768450818956,
+          "latency": {
+            "mean_ms": 1.3876339606940746,
+            "n": 100,
+            "p50_ms": 1.3699913397431374,
+            "p95_ms": 1.5214649494737387,
+            "p99_ms": 1.614754041656852
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 113.525390625,
+          "n_queries": 100,
+          "qps": 719.260399480971,
+          "top10_agreement_vs_flat_ip": 0.617,
+          "top10_recall_vs_exact": 0.617
+        },
+        "numpy_linear": {
+          "backend": "numpy_linear",
+          "build_time_s": 5.769543349742889e-06,
+          "latency": {
+            "mean_ms": 0.2970455680042505,
+            "n": 100,
+            "p50_ms": 0.29596127569675446,
+            "p95_ms": 0.32677967101335526,
+            "p99_ms": 0.3411426395177841
+          },
+          "memory_is_estimate": false,
+          "memory_mb": 97.65625,
+          "n_queries": 100,
+          "qps": 3348.5552219085343,
+          "top10_recall_vs_exact": 1.0
+        }
+      },
+      "dim": 512,
+      "exact_reference": "numpy_linear",
+      "n_queries": 100,
+      "n_vectors": 50000,
+      "skipped_backends": []
+    },
+    {
+      "backends": {
+        "faiss_flat_ip": {
+          "backend": "faiss_flat_ip",
+          "build_time_s": 0.04613778833299875,
+          "latency": {
+            "mean_ms": 7.335694190114737,
+            "n": 100,
+            "p50_ms": 7.154840975999832,
+            "p95_ms": 7.483559474349021,
+            "p99_ms": 12.87103020586074
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 195.3125,
+          "n_queries": 100,
+          "qps": 136.26896687303793,
+          "top10_agreement_vs_numpy": 1.0,
+          "top10_recall_vs_exact": 1.0
+        },
+        "faiss_hnsw": {
+          "backend": "faiss_hnsw",
+          "build_time_s": 4.08726561255753,
+          "latency": {
+            "mean_ms": 1.1986452527344227,
+            "n": 100,
+            "p50_ms": 1.1466019786894321,
+            "p95_ms": 1.2723735999315975,
+            "p99_ms": 1.45372633822264
+          },
+          "memory_is_estimate": true,
+          "memory_mb": 227.05078125,
+          "n_queries": 100,
+          "qps": 824.8532072757008,
+          "top10_agreement_vs_flat_ip": 0.4329999999999999,
+          "top10_recall_vs_exact": 0.4329999999999999
+        },
+        "numpy_linear": {
+          "backend": "numpy_linear",
+          "build_time_s": 4.114769399166107e-05,
+          "latency": {
+            "mean_ms": 0.5143146403133869,
+            "n": 100,
+            "p50_ms": 0.5146018229424953,
+            "p95_ms": 0.567894522100687,
+            "p99_ms": 0.6036503985524179
+          },
+          "memory_is_estimate": false,
+          "memory_mb": 195.3125,
+          "n_queries": 100,
+          "qps": 1913.8741756865563,
+          "top10_recall_vs_exact": 1.0
+        }
+      },
+      "dim": 512,
+      "exact_reference": "numpy_linear",
+      "n_queries": 100,
+      "n_vectors": 100000,
+      "skipped_backends": []
+    }
+  ],
+  "warnings": []
+}

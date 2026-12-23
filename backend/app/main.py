@@ -48,15 +48,25 @@ def seed_admin() -> None:
         db.close()
 
 
+async def startup() -> None:
+    """应用启动初始化：只读检查数据库迁移版本 + 幂等初始化管理员。"""
+    verify_db_ready()
+    seed_admin()
+
+
+async def shutdown() -> None:
+    """应用关闭清理：释放 Redis 连接池。"""
+    close_redis()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """应用生命周期：启动时只读检查数据库迁移版本 + 初始化管理员；关闭时释放 Redis 连接池。"""
-    verify_db_ready()
-    seed_admin()
+    await startup()
     try:
         yield
     finally:
-        close_redis()
+        await shutdown()
 
 
 app = FastAPI(

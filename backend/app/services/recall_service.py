@@ -39,7 +39,7 @@ from app.schemas.recall import (
     RecallCandidateItem,
 )
 from app.services.candidate_access import candidate_visibility
-from app.services.interview_question_service import _sanitize_text
+from app.utils.text_sanitize import sanitize_text as _sanitize_text
 from app.services.job_access import provider_scope, task_visibility
 
 logger = logging.getLogger(__name__)

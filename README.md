@@ -251,7 +251,7 @@ EMBED_WORKER_URL=http://host.docker.internal:8766
 
 ## 工程质量与测试覆盖
 
-- **后端自动化测试**：`pytest` **447 passed / 1 skipped**（1 skipped 为未安装 faiss 的可选向量索引用例；`0 failed`、`0 warnings`），覆盖权限边界、跨企业数据隔离、状态机回退、简历解析与技能抽取、混合召回融合与降级、LLM 主备兜底、面试题快照、`X-Request-ID`、`/healthz`、`/metrics`、滑动窗口限流、可信代理 IP 防伪造、BGE L2 缓存降级与可选向量索引适配层等。
+- **后端自动化测试**：`pytest` **450 passed / 1 skipped**（1 skipped 为未安装 faiss 的可选向量索引用例；`0 failed`、`0 warnings`），覆盖权限边界、跨企业数据隔离、状态机回退、简历解析与技能抽取、混合召回融合与降级、人岗匹配发云端前脱敏、LLM 主备兜底、面试题快照、`X-Request-ID`、`/healthz`、`/metrics`、滑动窗口限流、可信代理 IP 防伪造、BGE L2 缓存降级与可选向量索引适配层等。
 - **前端单元测试与构建**：`node --test` **23 passed**（原 13 + 新增权限矩阵/表单校验/并发竞态 10 条）；`npm run build` 成功，Element Plus 按需自动引入后 JS 合计 gzip 从 520.57 kB 降至 368.66 kB（-29.2%）。
 - **ML 基准与 worker 测试**：`pytest ml/ model_worker/tests` **180 passed / 3 skipped**（3 skipped 为本地无 torch/transformers 时的重型模型测试，CPU `--smoke` 全覆盖），覆盖 Exp1~Exp4 防泄露/确定性/指标/端到端 smoke、打包器安全、worker 可移植性与分段推理。
 - **数据库迁移**：Alembic 规范化迁移共 **2** 个版本（`0001_baseline_20_tables`、`0002_interview_question_sets`），新建 **21 张业务表**（含 `alembic_version` 共 22 张表）。
@@ -282,7 +282,7 @@ npm test
 │   │   ├── core/                # 配置、数据库会话、安全工具
 │   │   └── static/              # Swagger UI 静态资源
 │   ├── scripts/                 # 演示数据与数据库校验脚本
-│   ├── tests/                   # pytest 测试套件（447 passed，含新增安全/代理/向量索引测试）
+│   ├── tests/                   # pytest 测试套件（450 passed，含安全/脱敏/代理/向量索引测试）
 │   ├── Dockerfile
 │   └── requirements*.txt
 ├── frontend/
@@ -308,7 +308,7 @@ npm test
 ├── docs/
 │   ├── screenshots/             # README 界面截图
 │   └── superpowers/specs/       # 设计规格文档
-├── .github/workflows/ci.yml     # CI：后端测试 / 前端测试构建 / MySQL 迁移校验
+├── .github/workflows/ci.yml     # CI：后端测试 / 前端测试构建 / MySQL 迁移校验 / ML 与 Worker 测试
 ├── .env.example                 # 环境变量占位模板
 ├── docker-compose.yml           # MySQL + Redis + 后端 + 前端一键编排
 ├── .gitignore

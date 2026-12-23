@@ -87,13 +87,13 @@ AI 能力处理的是高度敏感且不可信的输入：
 
 `_build_sanitized_input` 对岗位标题/部门/地点/描述/要求、候选人当前公司/职位/学历、简历正文摘要、推荐备注、技能名逐一调用 `_sanitize_text`，并移除文件名；测试覆盖全字段脱敏与 `input_summary` 持久化内容一致，且 `recommendation_note` 等备注中的联系方式不会进入提示词。
 
-#### 3.4 已识别的实现差距（Proposed，不在本次文档任务范围内修改）
+#### 3.4 匹配分析链路脱敏（已落地，Accepted）
 
-当前 `match_service.run_match` 通过 `match_inputs.capture` 获取的快照包含原始 `resume_text`（`Resume.parsed_text`）与技能证据原文，随后直接 `json.dumps` 发送给云端 LLM，**未调用 `_sanitize_text`**；而根目录 `README.md` 的隐私描述与面试题/召回链路的实际行为更严格。建议：
+此前识别到 `match_service.run_match` 直接将 `match_inputs.capture` 快照发送给云端 LLM。现已收口：
 
-- 在 `match_service.run_match` 组装提示词前对 `resume_text` 与 `skills[].evidence` 统一应用 `_sanitize_text`（同时保留实际发送内容到 `input_snapshot`，保证可审计）；
-- 或将脱敏函数从 `interview_question_service` 迁至公共模块，供召回、匹配、面试题共享；
-- 增加对应测试断言匹配提示词不包含手机号/邮箱。
+- 将脱敏逻辑抽离至公共模块 `backend/app/utils/text_sanitize.py`（`sanitize_text`），供召回（`recall_service`）、面试题（`interview_question_service`）与人岗匹配（`match_service`）统一复用，消除跨模块引用私有函数；
+- `match_service._sanitize_match_payload` 在组装 `user_prompt` 前，对 `job`、`candidate`、`resume_text` 及 `skills[].name`/`evidence` 统一执行 `sanitize_text`，同时保持原始 `snapshot` 不变以确保 LLM 返回后 `capture(..., current=True) != snapshot` 一致性校验语义完全不受影响，并将脱敏后的 `user_prompt` 写入 `input_snapshot` 审计留痕；
+- 对应单元测试见 `backend/tests/test_match_sanitization.py`，断言发往 `llm.chat_with_model` 的载荷与落库 `user_prompt` 均不包含手机号（含全角/Unicode 连字符）、座机或邮箱，并替换为 `[已脱敏电话]` / `[已脱敏邮箱]`。
 
 ### 4. 逐字原文证据校验与人工确认闭环
 

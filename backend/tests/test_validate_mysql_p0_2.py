@@ -148,7 +148,7 @@ def test_ci_workflow_static_validation():
     assert data.get("permissions") == {"contents": "read"}
 
     jobs = data.get("jobs", {})
-    assert set(jobs.keys()) == {"backend-tests", "frontend-check", "mysql-migration"}
+    assert set(jobs.keys()) == {"backend-tests", "frontend-check", "mysql-migration", "ml-and-worker-tests"}
 
     sha_pattern = re.compile(r"^[^@]+@[0-9a-f]{40}$")
     for job_name, job in jobs.items():
